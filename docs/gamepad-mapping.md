@@ -5,6 +5,11 @@
 > **【2026-08-27 撤去】中国語 2 モード（簡体=简拼 / 繁體=注音首）は削除**した（iOS / Android 両方）。
 > 身軽さのための撤去だが実体はライセンスで、**CC-CEDICT（CC BY-SA 4.0）と libchewing（LGPL v2.1）が
 > 配布物から消えた**。実装は git tag `gime-chinese-impl-archive` に保存。
+>
+> **【2026-11 再導入】中国語簡体モード（2 打式双拼）**（Android 2026-11-24・**iOS 2026-11-25**）。頭文字だけの简拼をやめ、
+> **声母 + 韵母の 2 打で 1 音節**を打つ（msonrm/GIME#1 の「全拼で打ちたい」への回答）。変換は
+> AOSP PinyinIME（Apache 2.0）、辞書はコピーレフトを含まない組み合わせ（`pinyin-native/README.md`）。
+> 下の「中国語簡体モード」節。
 Start ボタンでモードを切り替える。
 
 > **Devanagari モード**（GIME iOS / Android, Phase A9）は朗唱順ベースの独自 layout を採用しており、本ドキュメントのモード共通原則から外れる。詳細は [`docs/gime-brahmic-expansion-memo.md`](gime-brahmic-expansion-memo.md) を参照。
@@ -25,8 +30,10 @@ Start ボタンでモードを切り替える。
 | 韓国語 | indigo | | GCController → GamepadInputManager → **onDirectInsert**（IME バイパス） |
 | 英語 | 緑 | | GCController → GamepadInputManager → **onDirectInsert**（IME バイパス） |
 | Devanagari | 橙(orange) | | GamepadInputManager → **DevanagariComposer**（akshara buffer）→ **onDirectInsert**（IME バイパス） |
+| 拼音（簡体） | | | GamepadInputManager → **ChineseComposer**（双拼 → ピンイン）→ **PinyinIME**（Android = `libgime_pinyin.so` / iOS = `pinyin-native/apple` の SPM）→ composing |
+| 注音（繁體・台湾） | | | 同じ ChineseComposer（声母 → 韵母 → **声調**）→ PinyinIME（小麥注音の辞書）→ 声調で候補を並べ替え → composing |
 
-サイクル順（Start ボタン）: デフォルトは **日本語 → 韓国語 → 英語 → Devanagari → 日本語**。設定シートで有効/無効の切替と、順序変更が可能。
+サイクル順（Start ボタン）: デフォルトは **日本語 → 韓国語 → 英語 → Devanagari → 日本語**（Android は末尾に拼音・注音）。★中国語の 2 つは**打ち方の名前**で札を揃える（ヘッダー = 拼音 / 注音、設定の一覧 = 拼音（简体）/ 注音（繁體））。設定シートで有効/無効の切替と、順序変更が可能。
 
 ---
 
@@ -147,6 +154,25 @@ LB+↓(わ行): わ      を      ん      ー      ？
 | RT 連打 | ん→を→んを→ん（循環） | 連続 RT リリースごとに前段を差し替え（2打=を, 3打=んを, 4打で ん へ戻る）。タップ間に別入力（かな・拗音・濁点・スティック等）が入るとサイクルは切れ、次の RT は「ん」から。日本語の「ん」は連続しない/「んを」はあるが「をん」は無い、に対応 |
 | LT + RT 同時 | っ | LT ホールド中に RT → LT リリースで発火 |
 | LT 単押し | 拗音後置シフト | 直前文字を拗音/小書きに変換。対象外→っ追加 |
+
+### 範囲選択と再変換（Android のみ・2026-11-27）
+
+PortMaster のエディタ（editor-mock）と同じ割り当て。
+
+| 操作 | 動作 |
+|---|---|
+| **RT + LS ←→** | 選択を 1 字ずつ伸縮（起点を越えて倒すと反対側へ伸びる） |
+| **RT + LS ↑↓** | 1 行ずつ（改行で区切った行。画面の折り返しではない） |
+| **LS↓（選択中）** | **再変換**: 選んだ字 → Mozc の逆変換でよみ → いつもの変換。確定（L3）・候補・文節はいつもどおり |
+| **R3（再変換中）** | 元の表記に戻す |
+| LS ←→↑（選択中・RT なし） | いつものカーソル移動（押した向きの端に畳む） |
+
+- ★RT を選択に使ったら、離しても「ん」を出さない（editor-mock で「端で伸ばすと選んだ字が『ん』に化ける」を踏んだ）
+- ★打ちかけがあれば確定してから選択に入る（範囲を 2 つ同時に持たない）
+- 改行入り・64 字超の選択は再変換しない
+- ★★**選択は Shift+矢印キーでは作れない**。EditText は矢印キーの Shift の印を見ず、入力欄が覚えている Shift キーの
+  状態で選択を決める（`ArrowKeyMovementMethod`）ので、ただのカーソル移動になった。本文と選択を
+  `getExtractedText` で引き、起点を IME が覚えて `setSelection` で指定する（GIME の試し打ち・Google アプリ・Chrome で確認）
 
 ### 右アナログスティック
 
@@ -386,6 +412,124 @@ LT を Caps Lock 様のジェスチャーで切替える（英語の Shift / Cap
 
 ---
 
+## 中国語簡体モード（2 打式双拼）
+
+**1 打目 = 声母、2 打目 = 韵母で 1 音節**。どの音節もちょうど 2 打で、音節の境目が必ず分かる
+（`xian` 先 / `xi'an` 西安 が曖昧にならない）。打ったピンインを AOSP PinyinIME で漢字へ変換する。
+表は msonrm さんの手書きの 2 枚（2026-11-21）。実装 = `engine/Shuangpin.kt`（表と綴り）・
+`engine/ChineseComposer.kt`（打ちかけ）・`engine/PinyinNative.kt`（JNI）。エンジンと辞書 = `pinyin-native/`。
+
+**行は日本語のかなテーブルと同じ並び**（なし / ← / ↑ / → / ↓ / LB / LB+← / LB+↑ / LB+→）、
+列はフェイスボタン 4 つ（X=左・Y=上・B=右・A=下）。**RB と RT は英語と同じ**（RB = 行の数字、RT = 0）。
+ビジュアライザは声母待ちなら声母表、韵母待ちなら韵母表を出し、**打ちかけの声母と組めない韵母を薄くする**。
+十字キーの札は、声母待ちなら英語と同じ**十字**（そのマスの声母 4 つを X 左・Y 上・B 右・A 下に）、
+韵母待ちなら行の頭の韵母 1 つ（`ang` `iong` `ㄧㄢ` は 4 つ並べると 32dp のマスに収まらない。日本語の「か行」と同じ作り）。
+
+### 1 打目: 声母
+
+| 左手 | X(左) | Y(上) | B(右) | A(下) |
+|------|------|------|------|------|
+| なし | ∅（零声母） | | | |
+| ← | b | p | m | f |
+| ↑ | d | t | n | l |
+| → | g | k | h | |
+| ↓ | j | q | x | |
+| LB | zh | ch | sh | r |
+| LB+← | z | c | s | |
+| LB+↑ | y | w | | |
+
+旧注音表と同じ「調音の場所」の行。y・w は**ゼロの別名**（綴りで考える人向け。y + a = ゼロ + ia = `ya`）。
+
+### 2 打目: 韵母
+
+| 左手 | X(左) | Y(上) | B(右) | A(下) |
+|------|------|------|------|------|
+| なし | a | o | e | er |
+| ← | ai | ei | ao | ou |
+| ↑ | an | en | ang | eng |
+| → | i | ia | ie | iao |
+| ↓ | iu | ian | in | iang |
+| LB | ing | ong | iong | |
+| LB+← | u | ua | uo | uai |
+| LB+↑ | ui | uan | un | uang |
+| LB+→ | ü | üe | üan | ün |
+| LB+↓ | ∅（空韵） | | | |
+
+学校で習う順（単 → 複 → 鼻、続けて i の仲間・u の仲間・ü の仲間）。35 個で全部（ueng は w+eng、
+zhi の -i は i）。表からすべての音節（PinyinIME の 411 個）に届くことをテストで固定してある。
+
+### 綴りの規則（`Shuangpin.spell`）
+
+| 組み合わせ | 綴り |
+|---|---|
+| ゼロ + i の仲間 / u の仲間 / ü の仲間 | yi ya ye yao you yan yin yang ying yong / wu wa wo wai wei wan wen wang / yu yue yuan yun |
+| ゼロ + ong | weng |
+| ゼロ + er | er（er はゼロ専用） |
+| j q x y + ü の仲間 | u と綴る（ju jue juan jun）。★**u / uan / un を押しても ü として読む**（綴りで考える人は u を押す） |
+| n l + ü | nv lv |
+| n l + üe | ★**nue lue**（PinyinIME の綴りは lve を持たない。lve と渡すと lv'e に割れる） |
+| 組めない組み合わせ（b + ü、j + a など） | 何も起きない（空振り） |
+
+### 操作
+
+| 操作 | 打ちかけ無し | 打ちかけ中 |
+|------|------|------|
+| フェイスボタン（+ 左手） | 声母 / 韵母 | 声母 / 韵母 |
+| RB | 行の数字（1〜0） | 無視 |
+| RT | 0 | 無視 |
+| 左スティック ↑↓ | カーソル | 候補を選ぶ |
+| 左スティック ←→ | カーソル | 候補のページ |
+| LS 押込み | 改行 | **選んでいる候補で確定**（途中までの語なら残りを続ける。文全体なら入力欄へ） |
+| RS 押込み | — | 打ちかけを捨てる |
+| 右スティック ← | 1 字削除 | **最後の操作を 1 つ戻す**（韵母 → 声母 → 部分確定。★打ち足した方から戻る） |
+| 右スティック ↓ | ， → 。 → ？ → ！（400ms 以内に続けて押すと差し替え） | 文全体で確定してから同じ |
+| 右スティック → | 、 | 文全体で確定してから 、 |
+| Start | モード切替 | 文全体で確定してから切替 |
+| LT | 使わない | 使わない |
+
+入力欄に出す打ちかけ = 部分確定した漢字 + 残りの音節（`'` 区切り）+ 打ちかけの声母（例: `她们zai'x`）。
+零声母は字が無いので出ない（段の見出しが `∅+a` になり、ビジュアライザが韵母表に替わるのが合図）。
+候補 0 は**文全体**。同時押しの扱いは日本語と同じ（フェイスボタンが先・十字キーが 300ms 以内に後なら打ち直す）。
+
+### 注音（繁體・台湾）モード
+
+**同じ表を注音記号の札で使い、3 打目に声調を足す**（声母 → 韵母 → 声調。★声調は必須）。
+台湾の注音入力（標準注音・新酷音）が声調キーで 1 音節を締めるのと同じ流れ。声母表の並び
+（ㄅㄆㄇㄈ / ㄉㄊㄋㄌ / ㄍㄎㄏ / ㄐㄑㄒ / ㄓㄔㄕㄖ / ㄗㄘㄙ）は注音の伝統的な並びそのもの。
+
+| 声調 | ボタン | 記号 |
+|---|---|---|
+| 第一声 | X（左） | なし（札は ˉ） |
+| 第二声 | Y（上） | ˊ |
+| 第三声 | B（右） | ˇ |
+| 第四声 | A（下） | ˋ |
+| 軽声 | RB | ˙ |
+
+左から時計回り。Y（上）= 上がる第二声、A（下）= 下がる第四声。声調待ちのときは**行（十字キー・LB）を見ない**。
+
+簡体との違い:
+
+- 札が注音記号（声母 ㄅ… / 韵母 ㄧㄢ…）。打ちかけも注音で出す（`ㄋㄧˇㄏㄠˇ`。第一声は書かない）
+- **y・w は打てない**（LB+↑ の行は空き。ゼロ + ㄧ… で打つ）
+- ★**ㄓㄔㄕㄖㄗㄘㄙ の単独は「空韵」**（韵母表の LB+↓ の X、札は ∅）。ㄓ + ㄧ は打てない。
+  空韵は簡体でも使える（zh + ∅ = zhi。i を押しても同じ）
+- ★ㄐㄑㄒ + ㄨ の仲間は打てない（ピンインの ju は ㄐㄩ。簡体では u を押しても ü として読む）
+- ★`yo`（ㄧㄛ・唷）だけは表から届かない（間投詞のごく稀な音節なので欄を足していない）
+- 変換は同じ PinyinIME に**小麥注音（McBopomofo, MIT）のデータから組んだ繁體の辞書**を開く
+  （軟體・資訊・網路・計程車 など台湾の語彙）。★PinyinIME は声調を持たないので、**打った声調と合う候補を前に出す**
+  （字の声調の表 `zhuyin_tones.tsv`。合わない候補は消さずに後ろへ）。声調が合う候補どうしは頻度の順。
+  ★読みは小麥注音に従う = **嗎の主な読みは ㄇㄚ（第一声）**なので、ㄇㄚ を第一声で打つと 媽 より 嗎 が先に来る
+  （台湾で嗎を第一声で打つ慣れに合わせた小麥注音の判断。軽声 ㄇㄚ˙ でも出る。2026-11-24 に「小麥注音のまま」と決めた）
+- PinyinIME は辞書を 1 つしか開けないので、簡体と注音を切り替えると辞書を開き直す（学習は辞書ごとに別）
+
+例: **你好** = ↑+B (ㄋ) → →+X (ㄧ) → B (ˇ) → →+B (ㄏ) → ←+B (ㄠ) → B (ˇ) → LS
+
+### 入力例
+
+1. **你好**: ↑+B (n) → →+X (i) → →+B (h) → ←+B (ao) → LS
+2. **我们**: LB+↑+Y (w) → なし+Y (o) → ←+B (m) → ↑+Y (en) → LS（w + o = wo。ゼロ + uo でも同じ）
+3. **女儿**: ↑+B (n) → LB+→+X (ü) → なし+X (∅) → なし+A (er) → LS
+
 ## 入力タイミング
 
 ### Eager Output + Rollback
@@ -496,29 +640,34 @@ Start=確定アンドゥを追加している。**v1.5.0 で非合成（idle）�
 
 ### Android 版（Kotlin、`android/app/src/main/java/com/gime/android/`）
 
+★ゲームパッドを受けるのは **IME（システムの入力方法）だけ**。アプリは設定と試し打ちの画面（2026-11-19〜）。
+
 | ファイル | 役割 |
 |----------|------|
-| `engine/GamepadResolver.kt` | かな・英語 T9・韓国語子音テーブル、자모 モード用の互換 Jamo テーブル |
+| `engine/GamepadResolver.kt` | かな・英語 T9・韓国語子音・Devanagari のテーブル、자모 モード用の互換 Jamo テーブル |
 | `engine/KoreanComposer.kt` | ハングル音節合成エンジン（겹받침対応） |
-| `engine/JapaneseConverter.kt` | KazumaProject エンジンのファサード（文節分割変換） |
-| `input/GamepadSnapshot.kt` | KeyEvent / MotionEvent → 状態 |
+| `engine/DevanagariComposer.kt` | Devanagari の合成 |
+| `engine/JapaneseConverter.kt` | Mozc（`libhechima.so`）のファサード（文節分割変換・文節ごとに最大 40 件） |
+| `engine/Shuangpin.kt` / `ChineseComposer.kt` / `PinyinNative.kt` | 中国語: 双拼の表と綴り / 打ちかけ（部分確定・取り消し）/ PinyinIME（`libgime_pinyin.so`）の JNI |
+| `input/GamepadSnapshot.kt` | KeyEvent / MotionEvent → 状態。機器ごとの軸の合成（Joy-Con の L・R を 1 台に） |
+| `input/DpadStickSwapper.kt` | 十字キーと左スティックの入れ替え（Joy-Con・Xbox・Pro コン向け） |
 | `input/GamepadInputManager.kt` | 入力パイプライン、文節編集、韓国語合成、자모 모드、LT 長押し / 2連続タップ判定 |
-| `ime/GimeInputMethodService.kt` | システム IME 化（InputMethodService サブクラス、ComposeView ホスティング） |
-| `ime/GimeInputView.kt` | IME 用 ComposeView ホスト |
-| `osc/VrChatOscOutput.kt` ほか | VRChat OSC 連携（自前 OSC 1.0 実装） |
-| `settings/GimeModeSettings.kt` | 言語モード有効化・並び順の SharedPreferences 永続化 |
-| `ui/GimeApp.kt` | Compose UI 本体 + ビジュアライザ + VRChat バッジ |
-| `ui/SettingsScreen.kt` | 設定画面（言語モード切替・並び順・ライセンス） |
-| `ui/VrChatScreen.kt` | VRChat OSC 設定画面 |
+| `ime/GimeInputMethodService.kt` | システム IME（InputMethodService サブクラス、ComposeView ホスティング、カーソル位置の受け取り） |
+| `ime/GimeInputView.kt` | IME の画面（候補ポップアップ + バー + ビジュアライザ） |
+| `settings/GimeModeSettings.kt` / `ControllerSettings.kt` | 言語モードの有効化・並び順 / 十字と左スティックの入れ替え（SharedPreferences） |
+| `ui/GamepadVisualizer.kt` | ビジュアライザの部品（候補ポップアップ・D-pad・スティック・段の見出し） |
+| `ui/MainScreen.kt` / `SettingsSections.kt` | アプリの画面（準備 → 試し打ち → 設定） |
 
 #### Android 固有の差分
 
 1. **トリガーヒステリシス + 「ん」抑止**: BT 経由の LT/RT アナログ値ジッター対策。`triggerPressThreshold` (0.5) と `triggerReleaseThreshold` (0.15) で press/release を分離。LT+RT=っ 出力後 300ms は「ん」発火を抑止
-2. **D-pad / LT / RT は KeyEvent 由来と MotionEvent 軸由来を別フィールドで追跡**: BT のイベント順序不整合対策
+2. **D-pad / LT / RT は KeyEvent 由来と MotionEvent 軸由来を別フィールドで追跡**: BT のイベント順序不整合対策。**軸は機器ごとに持って合成する**（Joy-Con の L・R は別々の機器として届く）
 3. **자모 모드（先行実装）**: iPad 版にはまだない。LT 長押し / 2連続タップで toggle
 4. **設定永続化**: 言語モード有効化リストを SharedPreferences で保存（iPad 版は in-memory のみ）
-5. **学習・ユーザー辞書**: Room で実装（KazumaProject `LearnRepository` / `UserDictionaryRepository` を vendor）
-6. **テキスト操作モード・カメラモードは未移植**（iOS 側も 2026-04-18 に削除済みなので、現在はどちらにも無い）
+5. **学習・ユーザー辞書**: Mozc 自身が持つ（2026-08-27 に KazumaProject の vendor から移行）
+6. **十字キーと左スティックの入れ替え**（設定・既定オフ）: 左右で十字と面ボタンの高さがずれる機種向け。iOS には無い
+7. **候補ポップアップ**: 選んでいる文節の真下に出す（入力欄の文字の位置を受け取る）。iOS はアプリ内のエディタなので別の作り
+8. **テキスト操作モード・カメラモードは未移植**（iOS 側も 2026-04-18 に削除済みなので、現在はどちらにも無い）
 
 ### アーキテクチャ
 

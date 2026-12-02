@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -96,11 +97,14 @@ class GimeInputView(
             )
         }
 
+        // ★画面いっぱいの高さ（2026-11-21〜）。IME の窓自体を全画面にし（Service の
+        //   onConfigureWindow）、バーと D-pad は下に寄せ、上の空き（透明・タッチは素通り）に
+        //   候補を置く。候補をカーソルのそばへ出すための土台
         addView(
             composeView,
             LayoutParams(
                 LayoutParams.MATCH_PARENT,
-                LayoutParams.WRAP_CONTENT,
+                LayoutParams.MATCH_PARENT,
             )
         )
 
@@ -109,39 +113,68 @@ class GimeInputView(
                 val imeSettings = remember { ImeUiSettings(context) }
                 var compact by remember { mutableStateOf(imeSettings.compactMode) }
 
-                // 外側の Column に navigationBarsPadding を入れて、IME 下端が
-                // gesture pill / ナビゲーションバーに被らないようにする。
-                // 候補オーバーレイと compact バーは Column 先頭側から積まれるので、
-                // positionInRoot で読む compact バー top y は影響を受けない（下端側に
-                // insets 分の空白が追加されるだけ）。
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    // 1. 候補 / composing オーバーレイ（透過レイヤー）
-                    //    描画高さを overlayHeightPx に書き戻し、Service に伝える。
-                    Box(
+                    // 1. 候補オーバーレイ（透過レイヤー）。バーより上の空き全部を持つ。
+                    //    ★候補は選んでいる文節の真下に置く（PC の IME と同じ）。下に入らなければ
+                    //    文節の上へ反転し、右端で止める（へちまと同じ）。相手のアプリが文字の
+                    //    位置を返さないときはバーの真上・左寄せ。
+                    val anchor = service.focusedSegmentRect
+                    val marginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+                    val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() }
+                    androidx.compose.ui.layout.Layout(
+                        content = {
+                            Box(
+                                modifier = Modifier.onGloballyPositioned { coords ->
+                                    overlayHeightPx = coords.size.height
+                                    service.onLayoutUpdated()
+                                },
+                            ) {
+                                CandidateOverlay(
+                                    inputManager = service.inputManager,
+                                )
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .onGloballyPositioned { coords ->
-                                overlayHeightPx = coords.size.height
-                                service.onLayoutUpdated()
-                            },
-                    ) {
-                        CandidateOverlay(
-                            inputManager = service.inputManager,
-                        )
+                            .weight(1f),
+                    ) { measurables, constraints ->
+                        val popup = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        val w = constraints.maxWidth
+                        val h = constraints.maxHeight
+                        layout(w, h) {
+                            val maxX = (w - popup.width - marginPx).coerceAtLeast(marginPx)
+                            if (anchor == null) {
+                                popup.place(marginPx, h - popup.height - gapPx)
+                            } else {
+                                var y = anchor.bottom.toInt() + gapPx
+                                if (y + popup.height > h) y = anchor.top.toInt() - gapPx - popup.height
+                                y = y.coerceIn(0, (h - popup.height).coerceAtLeast(0))
+                                val x = anchor.left.toInt().coerceIn(marginPx, maxX)
+                                popup.place(x, y)
+                            }
+                        }
                     }
 
-                    // 2. Compact バー（常時表示、不透明）
+                    // 2〜3. バーとビジュアライザ（不透明）。★地の色はこのまとまりに塗り、
+                    //    ナビゲーションバーの余白（navigationBarsPadding）は**その内側**で取る。
+                    //    IME の窓は画面の下端（ナビゲーションバーの裏）まで伸びていて、帯の地は透明。
+                    //    以前は余白を外側で取っていたので、余白が透明のまま相手のアプリが透けて見え、
+                    //    IME の下に別の色の帯が出ていた（Gboard は地を下端まで塗っている。2026-11-21）
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                            .background(com.gime.android.ui.panelColor())
+                            .navigationBarsPadding(),
+                    ) {
+                    // 2. Compact バー（常時表示）
                     //    ここが IME の「見かけの上端」。ここより下は contentTopInsets で
                     //    アプリ側に IME 占有領域として報告する。
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                             .onGloballyPositioned { coords ->
                                 // Compose root（＝ ComposeView）座標系での top y を保存。
                                 // ComposeView はこの FrameLayout の (0,0) に addView されるので、
@@ -149,19 +182,21 @@ class GimeInputView(
                                 compactBarTopInViewPx = coords.positionInRoot().y.toInt()
                                 service.onLayoutUpdated()
                             },
-                        color = MaterialTheme.colorScheme.surface,
+                        color = com.gime.android.ui.panelColor(),
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        tonalElevation = 3.dp,
                     ) {
                         CompactTitleBar(
                             modeLabel = service.inputManager.currentMode.label,
                             isConnected = service.inputManager.isConnected,
                             compact = compact,
+                            onOpenSettings = { service.openSettings() },
                             onToggleCompact = {
                                 compact = !compact
                                 imeSettings.compactMode = compact
                                 service.onLayoutUpdated()
                             },
+                            // ★段の見出しは畳んでも出したまま（畳むと D-pad が消えるので唯一の手がかり）
+                            trailing = { com.gime.android.ui.RowIndicator(service.inputManager) },
                         )
                     }
 
@@ -169,9 +204,8 @@ class GimeInputView(
                     if (!compact) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surface,
+                            color = com.gime.android.ui.panelColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface,
-                            tonalElevation = 3.dp,
                         ) {
                             Column(
                                 modifier = Modifier
@@ -183,9 +217,11 @@ class GimeInputView(
                                 // （GamepadVisualizer 全体を呼ぶと候補行が二重描画されてしまう）
                                 DpadDisplay(
                                     inputManager = service.inputManager,
+                                    swapDpadAndLeftStick = service.swapDpadAndLeftStick,
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -229,7 +265,9 @@ private fun CompactTitleBar(
     modeLabel: String,
     isConnected: Boolean,
     compact: Boolean,
+    onOpenSettings: () -> Unit,
     onToggleCompact: () -> Unit,
+    trailing: @androidx.compose.runtime.Composable () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -243,12 +281,27 @@ private fun CompactTitleBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // 歯車 = GIME アプリの設定（言語・コントローラー）を開く。★押せる範囲は ▾ と同じ 28dp
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    painter = androidx.compose.ui.res.painterResource(com.gime.android.R.drawable.ic_gime_settings),
+                    contentDescription = "GIME の設定を開く",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Text(
                 text = "GIME",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ModeChip(modeLabel)
+            com.gime.android.ui.HeaderChip(modeLabel)
             if (!isConnected) {
                 Text(
                     text = "未接続",
@@ -259,33 +312,14 @@ private fun CompactTitleBar(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            trailing()
             TitleIconButton(
                 label = if (compact) "▾" else "▴", // ▾ expand / ▴ collapse
                 onClick = onToggleCompact,
             )
         }
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun ModeChip(label: String) {
-    Box(
-        modifier = Modifier
-            .height(20.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = com.gime.android.ui.tightTextStyle(
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onPrimary,
-            ),
-        )
     }
 }
 

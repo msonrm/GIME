@@ -78,8 +78,36 @@ final class GamepadInputManager {
     private(set) var rightStickDirection: StickDirection = .neutral
     private(set) var currentMode: GamepadInputMode = .japanese
 
-    /// Start ボタンでサイクルする言語の順序（配列の順序で切り替わる）
-    var enabledModes: [GamepadInputMode] = GamepadInputMode.allCases
+    /// Start ボタンでサイクルする言語の順序（配列の順序で切り替わる）。★中国語は既定ではオフ
+    var enabledModes: [GamepadInputMode] = GamepadInputMode.defaultEnabled
+
+    /// この端末で使えるモード（★中国語は辞書が入っているビルドだけ）
+    let availableModes: [GamepadInputMode] = GamepadInputMode.allCases.filter { mode in
+        switch mode {
+        case .chinese: return PinyinNative.isAvailable(.simplified)
+        case .zhuyin: return PinyinNative.isAvailable(.zhuyin)
+        default: return true
+        }
+    }
+
+    // MARK: - 中国語（拼音・注音）の打ちかけ（`ChineseComposer` の写し。SwiftUI が見張るのはこちら）
+
+    /// 打ちかけがあるか（入力欄に打ちかけの字が出ている）
+    private(set) var chineseComposing = false
+    /// 韵母待ちか（ビジュアライザは韵母表を出す）
+    private(set) var chineseExpectingFinal = false
+    /// 注音: 声調待ちか（ビジュアライザは声調の表を出す）
+    private(set) var chineseExpectingTone = false
+    /// 打ちかけの声母（韵母と組めるかを薄く見せるのに使う）
+    private(set) var chinesePendingInitial: String?
+    /// 注音: 声調を待っている音節（PinyinIME の綴り）
+    private(set) var chinesePendingSyllable: String?
+    private(set) var chineseVisibleCandidates: [String] = []
+    private(set) var chineseSelectedInWindow = 0
+    private(set) var chinesePageCount = 0
+    private(set) var chinesePageIndex = 0
+    /// 候補の札を置く位置 = カーソルから何字（UTF-16）戻った所か（部分確定していない所の頭）
+    private(set) var chineseAnchorBack = 0
 
     enum ActiveLayer { case base, lb }
 
@@ -274,6 +302,14 @@ final class GamepadInputManager {
     /// RT 押下中にカーソル移動を発火したか（release 時に halant を抑止するフラグ）
     private var devaRtUsedForCursor: Bool = false
 
+    // 中国語の内部状態。★エンジンと辞書は最初に中国語のモードで打ったときに開く（起動を遅くしない）
+    private let pinyin = PinyinNative()
+    @ObservationIgnored private var simplifiedComposerStore: ChineseComposer?
+    @ObservationIgnored private var zhuyinComposerStore: ChineseComposer?
+    /// 入力欄に出している打ちかけの字数（UTF-16。次の差し替えで消す数）
+    @ObservationIgnored private var chineseComposingLen = 0
+    @ObservationIgnored private var chineseStrikeTime: TimeInterval = 0
+
     // MARK: - Init
 
     init(inputManager: InputManager) {
@@ -386,6 +422,8 @@ final class GamepadInputManager {
             // Devanagari は独自レイヤーのため既存の activeRow/vowel 経由のプレビューは出さない。
             // ビジュアライザ側で devaLsDir / devaNonVargaActive を見て描画する。
             newPreview = nil
+        case .chinese, .zhuyin:
+            newPreview = nil
         }
         if previewChar != newPreview { previewChar = newPreview }
 
@@ -439,6 +477,8 @@ final class GamepadInputManager {
                 lStickLeft: lStickLeft, lStickRight: lStickRight,
                 now: now
             )
+        case .chinese, .zhuyin:
+            handleChineseInput(gp, row: row, vowel: vowel, rtNow: rtNow, rStickRight: rStickRight, now: now)
         }
 
         // === 右スティック（共通: ← バックスペース） ===
@@ -451,6 +491,9 @@ final class GamepadInputManager {
                 } else {
                     emitDelete()
                 }
+            } else if currentMode.isChinese {
+                // 中国語: 打ちかけがあれば最後の操作を 1 つ戻す（部分確定・声調・韵母・声母のどれでも）
+                if chineseComposer?.backspace() == true { chineseUpdateComposing() } else { emitDelete() }
             } else {
                 executeAction(.deleteBack)
             }
@@ -479,6 +522,9 @@ final class GamepadInputManager {
             }
         case .devanagari:
             // Devanagari の RS ↑ (anusvara) / RS → (long shift) は handleDevanagariInput() 内で処理
+            break
+        case .chinese, .zhuyin:
+            // RS → (、) は handleChineseInput() 内で処理。RS ↑ は使わない
             break
         }
 
@@ -553,6 +599,25 @@ final class GamepadInputManager {
                     rStickDownTapCount = 0
                     rStickDownLastTime = 0
                 }
+            case .chinese, .zhuyin:
+                // 句読点は文の区切りなので、打ちかけを文全体で確定してから出す。
+                // ★確定は emitInsert を通るので巡回が切れる（punctBreak）—— 時刻が 0 に戻ると
+                //   次の ↓ が 1 段目からやり直しになる。確定のあとで時刻を戻す（Android で踏んだ穴）
+                if rStickDownTapCount == 0 && chineseComposing {
+                    chineseCommitAll()
+                    rStickDownTapCount = 0
+                    rStickDownLastTime = now
+                }
+                // ， → 。 → ？ → ！（全角。中国語の文中に置くのは全角）
+                switch rStickDownTapCount {
+                case 0: onDirectInsert?("，", 0)
+                case 1: onDirectInsert?("。", 1)
+                case 2: onDirectInsert?("？", 1)
+                default:
+                    onDirectInsert?("！", 1)
+                    rStickDownTapCount = 0
+                    rStickDownLastTime = 0
+                }
             }
         }
 
@@ -561,7 +626,17 @@ final class GamepadInputManager {
         // 使うので、この共通経路は一切通さない。handleDevanagariInput() が処理済み。
         if currentMode == .devanagari {
             // no-op
-        } else if currentMode == .english || currentMode == .korean {
+        } else if currentMode.isChinese && chineseComposing {
+            // 中国語の打ちかけ中: 上下で候補、左右でページ（カーソルは動かさない）
+            if let c = chineseComposer {
+                var moved = false
+                if lStickDown && !prevLStickDown { c.moveSelection(1); moved = true }
+                if lStickUp && !prevLStickUp { c.moveSelection(-1); moved = true }
+                if lStickLeft && !prevLStickLeft { c.movePage(-1); moved = true }
+                if lStickRight && !prevLStickRight { c.movePage(1); moved = true }
+                if moved { syncChineseState() }
+            }
+        } else if currentMode == .english || currentMode == .korean || currentMode.isChinese {
             // 英語/韓国語: 常にカーソル移動（上下左右）
             let lstickEdge = (lStickRight && !prevLStickRight) ||
                 (lStickLeft && !prevLStickLeft) ||
@@ -609,6 +684,7 @@ final class GamepadInputManager {
                     commitKoreanComposer()
                     releaseKoreanSmartJamo()
                 }
+                if currentMode.isChinese { chineseCommitAll() }
                 emitInsert(" ", 0)
             }
         }
@@ -641,12 +717,25 @@ final class GamepadInputManager {
                     // 場合、リセット直後に同方向で再 latch されてしまうため）。
                     devaLsDir = .neutral
                 }
+            } else if currentMode.isChinese && chineseComposing {
+                // 選んでいる候補で確定。文全体が決まったら入力欄へ、途中までなら残りを続ける
+                if let text = chineseComposer?.commitSelected() {
+                    chineseFinish(text)
+                } else {
+                    chineseUpdateComposing()
+                }
             } else {
                 executeAction(.confirmOrNewline)
             }
         }
         if prevRS && !gp.rsClick {
-            executeAction(.cancel)
+            if currentMode.isChinese && chineseComposing {
+                // 打ちかけ（ピンイン・注音・部分確定した字とも）を全部捨てる
+                chineseComposer?.cancel()
+                chineseFinish("")
+            } else {
+                executeAction(.cancel)
+            }
         }
 
         // === Start+Back 同時押し=テキスト共有, Start 単体=モード切替 ===
@@ -663,6 +752,8 @@ final class GamepadInputManager {
             if !inputManager.isEmpty {
                 _ = inputManager.confirmAll()
             }
+            // 中国語の打ちかけは文全体（候補 0）で確定する。★ピンイン・注音のまま残さない
+            if currentMode.isChinese { chineseCommitAll() }
             currentMode = currentMode.next(enabledModes: enabledModes)
             eagerChar = nil
             englishShiftNext = false
@@ -759,6 +850,13 @@ final class GamepadInputManager {
 
         // RT 単押し → ん。★続けて押すと を → んを → ん と回る。
         if rtNow && !prevRT { rtUsed = false }
+        // ★★**RT と LT が両方押されていれば「使った」**（2026-11-19）。韓国語の
+        //   `if rtNow && vowelNow { rtUsed = true }` と同じ形 —— これが無いと、LT を握ったまま
+        //   RT を押したフレームで、上の LT+RT が立てた印を押下エッジのリセットが打ち消し、
+        //   **LT を先に離すと「っ」の後に「ん」が出る**。Android のゴールデンで発見。
+        //   ★Android は「っ」後 300ms の抑止があって RT を長く握ったときだけ出たが、
+        //   **こちらには抑止が無い**ので、LT を先に離せば毎回出ていたはず（実機未確認）
+        if ltNow && rtNow { rtUsed = true }
         if !rtNow && prevRT {
             if !rtUsed && !ltNow {
                 let continuing = (now - rtCycleLastTime) < doubleTapWindow
@@ -1527,6 +1625,169 @@ final class GamepadInputManager {
         prevDevaFace = face
         prevDevaRawLsDir = rawLsDir
     }
+    // MARK: - 中国語（拼音・注音）入力
+
+    /// いまのモードの打ちかけ。★最初に使うときにエンジン・辞書・声調の表を用意する
+    private var chineseComposer: ChineseComposer? {
+        switch currentMode {
+        case .chinese:
+            guard availableModes.contains(.chinese) else { return nil }
+            if simplifiedComposerStore == nil {
+                simplifiedComposerStore = ChineseComposer(engine: pinyin.engine(.simplified))
+            }
+            return simplifiedComposerStore
+        case .zhuyin:
+            guard availableModes.contains(.zhuyin) else { return nil }
+            if zhuyinComposerStore == nil {
+                zhuyinComposerStore = ChineseComposer(
+                    engine: pinyin.engine(.zhuyin), zhuyin: true, tones: PinyinNative.loadZhuyinTones()
+                )
+            }
+            return zhuyinComposerStore
+        default:
+            return nil
+        }
+    }
+
+    /// 1 打目 = 声母、2 打目 = 韵母（`Shuangpin` の表）。注音は 3 打目に声調。左手（十字キー + LB）で行、
+    /// 右手（X / Y / B / A）で列。RB = 行の数字・RT = 0（英語と同じ。打ちかけ中は無視）。RS→ = 、。
+    ///
+    /// ★Android の `handleChineseInput` の写し。同時押しの扱いは日本語と同じ: フェイスボタンを押した瞬間に
+    ///   打ち、`chordWindow` 内に十字キー / LB が後から加わったら同じ列・新しい行で**打ち直す**。
+    private func handleChineseInput(_ gp: GamepadSnapshot, row: Int, vowel: VowelButton?,
+                                    rtNow: Bool, rStickRight: Bool, now: TimeInterval) {
+        let c = chineseComposer
+        let consonantCount = [gp.dpadUp, gp.dpadDown, gp.dpadLeft, gp.dpadRight, gp.lb]
+            .filter { $0 }.count
+
+        if let c, let vowel, let col = Shuangpin.column(vowel) {
+            let rowChanged = row != prevRow
+            let vowelChanged = vowel != prevVowel
+            let consonantReleased = rowChanged && consonantCount < prevConsonantCount
+            let dpadDirSwap = rowChanged && consonantCount > 0 && consonantCount == prevConsonantCount
+            if c.expectingTone {
+                // 注音の声調待ち: フェイスボタンを新しく押したら声調（行は見ない。左から時計回りに
+                // X = 第一声・Y = 第二声・B = 第三声・A = 第四声。RB = 軽声は下）
+                if prevVowel == nil || vowelChanged {
+                    chineseApply(c.strikeTone(col + 1), now: now)
+                } else if rowChanged && !consonantReleased && !dpadDirSwap
+                            && now - chineseStrikeTime < chordWindow && c.canRefine {
+                    // 韵母を打った直後に十字キー / LB が加わった = 韵母の打ち直し（声調待ちのまま）
+                    if c.refineLastStrike(row: row, col: col) { chineseUpdateComposing() }
+                    chineseStrikeTime = now
+                }
+            } else if prevVowel == nil || vowelChanged || dpadDirSwap {
+                chineseApply(c.strike(row: row, col: col), now: now)
+            } else if consonantReleased {
+                // 何もしない
+            } else if rowChanged {
+                if now - chineseStrikeTime < chordWindow && c.canRefine {
+                    if c.refineLastStrike(row: row, col: col) { chineseUpdateComposing() }
+                    chineseStrikeTime = now
+                } else {
+                    // 窓の外、または直前の 1 打が空振りだった（例: 中立で Y = 空き → 後から ←）
+                    chineseApply(c.strike(row: row, col: col), now: now)
+                }
+            }
+        }
+
+        // RB: 行の数字（英語と同じ）。打ちかけ中は無視。★注音の声調待ちでは軽声
+        if vowel == .a && prevVowel != .a {
+            if let c, c.expectingTone {
+                chineseApply(c.strikeTone(5), now: now)
+            } else if !chineseComposing, englishTable.indices.contains(row) {
+                emitInsert(englishTable[row][0], 0)
+            }
+        }
+        // RT: 0（英語と同じ）。打ちかけ中は無視
+        if rtNow && !prevRT && !chineseComposing {
+            emitInsert("0", 0)
+        }
+        // RS→: 顿号「、」
+        if rStickRight && !prevRStickRight {
+            if chineseComposing { chineseCommitAll() }
+            emitInsert("、", 0)
+        }
+
+        prevConsonantCount = consonantCount
+    }
+
+    /// 打鍵の結果を入力欄へ反映する
+    private func chineseApply(_ r: ChineseComposer.StrikeResult, now: TimeInterval) {
+        switch r {
+        case .ignored:
+            return
+        case .overflowed(let committed):
+            // 綴りの上限を超えた: それまでの文を確定してから、新しい打ちかけを出す
+            chineseFinishText(committed)
+            chineseUpdateComposing()
+        default:
+            chineseUpdateComposing()
+        }
+        chineseStrikeTime = now
+    }
+
+    /// 打ちかけの見た目を入力欄へ反映する（composer を動かしたあとに呼ぶ）
+    private func chineseUpdateComposing() {
+        guard let c = chineseComposer else { return }
+        if c.isComposing {
+            chineseComposing = true
+            let text = c.composingText
+            emitInsert(text, chineseComposingLen)
+            chineseComposingLen = text.utf16.count
+            let back = chineseComposingLen - c.fixedText.utf16.count
+            if chineseAnchorBack != back { chineseAnchorBack = back }
+            syncChineseState()
+        } else {
+            chineseFinish("")
+        }
+    }
+
+    /// 打ちかけを確定の字に差し替えて終える（空文字なら打ちかけを消すだけ）
+    private func chineseFinish(_ text: String) {
+        chineseFinishText(text)
+        syncChineseState()
+    }
+
+    private func chineseFinishText(_ text: String) {
+        if chineseComposing {
+            emitInsert(text, chineseComposingLen)
+        } else if !text.isEmpty {
+            emitInsert(text, 0)
+        }
+        chineseComposingLen = 0
+        chineseComposing = false
+        if chineseAnchorBack != 0 { chineseAnchorBack = 0 }
+    }
+
+    /// 打ちかけを文全体（候補 0）で確定する。打ちかけが無ければ何もしない
+    private func chineseCommitAll() {
+        guard let c = chineseComposer else { return }
+        guard chineseComposing || c.isComposing else { return }
+        chineseFinish(c.commitAll())
+    }
+
+    /// `ChineseComposer` の状態を SwiftUI が見張る写しへ移す（値が変わったときだけ代入する）
+    private func syncChineseState() {
+        let c = chineseComposer
+        let expectingFinal = c?.expectingFinal ?? false
+        let expectingTone = c?.expectingTone ?? false
+        let pendingInitial = c?.pendingInitial
+        let pendingSyllable = c?.pendingSyllable
+        let visible = c?.visibleCandidates ?? []
+        let selected = c?.selectedIndexInWindow ?? 0
+        let pages = c?.pageCount ?? 0
+        let page = c?.pageIndex ?? 0
+        if chineseExpectingFinal != expectingFinal { chineseExpectingFinal = expectingFinal }
+        if chineseExpectingTone != expectingTone { chineseExpectingTone = expectingTone }
+        if chinesePendingInitial != pendingInitial { chinesePendingInitial = pendingInitial }
+        if chinesePendingSyllable != pendingSyllable { chinesePendingSyllable = pendingSyllable }
+        if chineseVisibleCandidates != visible { chineseVisibleCandidates = visible }
+        if chineseSelectedInWindow != selected { chineseSelectedInWindow = selected }
+        if chinesePageCount != pages { chinesePageCount = pages }
+        if chinesePageIndex != page { chinesePageIndex = page }
+    }
+
     // MARK: - 出力の入口（句読点の巡回を切る）
 
     /// RS↓ の句読点の巡回（空白 → . → ? …）を切る。
@@ -1626,7 +1887,9 @@ final class GamepadInputManager {
             inputManager.appendDirectKana("ー")
         case .convert:
             if inputManager.state == .composing {
-                inputManager.requestConversion()
+                // ★LS↓ 1 回で候補の札を出す（Android 版と同じ）。ライブ変換 OFF の既定では
+                //   いったん .previewing（1 位を本文に出すだけ・札なし）に入り、2 回目でやっと札が出ていた
+                inputManager.requestConversion(forceSelecting: true)
             } else if inputManager.state == .previewing {
                 inputManager.enterSelecting()
             } else if inputManager.state == .selecting {

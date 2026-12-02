@@ -49,11 +49,15 @@ class JapaneseConverter {
     var lastError: String? by mutableStateOf(null)
         private set
 
-    private companion object {
-        const val MOZC_DATA_ASSET = "mozc.data"
+    companion object {
+        private const val MOZC_DATA_ASSET = "mozc.data"
 
         /// 学習・設定・ユーザー辞書の置き場（filesDir からの相対）。
-        const val PROFILE_DIR = "hechima"
+        private const val PROFILE_DIR = "hechima"
+
+        /// 文節ごとの候補の上限。★1 ページ 5 件 × 8 ページ = 40 件。8 ページは点列で
+        /// 数えずに掴める上限（へちまの pageDots と同じ。9 ページ以上は n/N に倒れる）
+        const val MAX_CANDIDATES = 40
     }
 
     /// エンジンを非同期で初期化する。
@@ -136,15 +140,18 @@ class JapaneseConverter {
     // MARK: - 変換
 
     /// 候補列に「ひらがなそのまま」を必ず含める。
-    private fun withKanaFallback(seg: HechimaNative.Segment): List<Candidate> {
+    /// 候補に読み（ひらがな）を必ず含めて返す。`max` を超えないように切るが、
+    /// ★**ひらがなは切らない**（足りなければ末尾の 1 件と入れ替える）。
+    private fun withKanaFallback(seg: HechimaNative.Segment, max: Int = Int.MAX_VALUE): List<Candidate> {
         val list = seg.candidates.mapIndexed { i, surface ->
             Candidate(surface = surface, reading = seg.key, cost = seg.costs.getOrElse(i) { 0 })
         }
-        return if (list.none { it.surface == seg.key }) {
-            list + Candidate(seg.key, seg.key, Int.MAX_VALUE / 2)
-        } else {
-            list
+        if (list.any { it.surface == seg.key }) {
+            val kept = list.take(max)
+            if (kept.any { it.surface == seg.key }) return kept
+            return kept.dropLast(1) + list.first { it.surface == seg.key }
         }
+        return list.take(max - 1) + Candidate(seg.key, seg.key, Int.MAX_VALUE / 2)
     }
 
     /// ひらがな読みを変換して候補リストを返す（n-best）。全体を 1 文節に固定して取る。
@@ -158,14 +165,27 @@ class JapaneseConverter {
     }
 
     /// 文節分割された変換結果を返す。
-    suspend fun convertBunsetsu(reading: String, nPerBunsetsu: Int = 20): BunsetsuResult? {
+    ///
+    /// 文節ごとの候補は最大 [MAX_CANDIDATES] 件（読みのひらがなを含めて）。
+    suspend fun convertBunsetsu(reading: String, nPerBunsetsu: Int = MAX_CANDIDATES): BunsetsuResult? {
         if (!ready || reading.isEmpty()) return null
         val segs = HechimaNative.convert(reading, nPerBunsetsu)
         if (segs.isEmpty()) return null
         return BunsetsuResult(
             readings = segs.map { it.key },
-            candidates = segs.map { withKanaFallback(it) },
+            candidates = segs.map { withKanaFallback(it, nPerBunsetsu) },
         )
+    }
+
+    /// 表記 → よみ（Mozc の逆変換。文節の key を繋ぐ）。逆変換できなければ null。
+    ///
+    /// ★`hechima_reconvert` は「逆変換で求めたよみを**通常変換した**」結果を返し、繋いだよみを通常変換に
+    ///   入れ直すと同じ結果になる（editor-mock で 10 例を実測）。なので再変換は**よみだけ取って**いつもの
+    ///   [convertBunsetsu] に入れる（新しい経路を作らない）
+    suspend fun reverseReading(surface: String): String? {
+        if (!ready || surface.isEmpty()) return null
+        val yomi = HechimaNative.reconvert(surface, 1).joinToString("") { it.key }
+        return yomi.ifEmpty { null }
     }
 
     // MARK: - 学習

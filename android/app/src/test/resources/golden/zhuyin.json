@@ -1,0 +1,83 @@
+{
+  "_comment": "GIME Android 注音（繁體・台湾）のゴールデン。声母 → 韵母 → 声調（必須）の 3 打。声調は左から時計回り = X 第一声・Y 第二声・B 第三声・A 第四声、RB = 軽声。変換は FakePinyinEngine（語彙は簡体）",
+  "cases": [
+    {
+      "name": "ㄋㄧˇ ㄏㄠˇ → L3 で 你好",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "expect": { "text": "ㄋㄧ" } },
+        { "tap": "b" },
+        { "expect": { "text": "ㄋㄧˇ" } },
+        { "press": "dpadRight" }, { "press": "b" }, { "release": ["b", "dpadRight"] },
+        { "press": "dpadLeft" }, { "press": "b" }, { "release": ["b", "dpadLeft"] },
+        { "tap": "b" },
+        { "expect": { "text": "ㄋㄧˇㄏㄠˇ" } },
+        { "tap": "l3" }
+      ],
+      "expect": { "text": "你好" }
+    },
+    {
+      "name": "声調は行に関係なく効く（十字キーを押さえたままでも第四声）",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": "b" },
+        { "press": "dpadRight" }, { "release": "dpadUp" }, { "press": "x" }, { "release": "x" },
+        { "press": "a" }, { "release": ["a", "dpadRight"] }
+      ],
+      "expect": { "text": "ㄋㄧˋ" }
+    },
+    {
+      "name": "RB は声調待ちのとき軽声",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "press": "dpadLeft" }, { "press": "b" }, { "release": ["b", "dpadLeft"] },
+        { "tap": "x" },
+        { "tap": "rb" }
+      ],
+      "expect": { "text": "ㄇㄚ˙" }
+    },
+    {
+      "name": "RS← は声調 → 韵母 → 声母の順に戻す",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "tap": "b" },
+        { "tap": "rsLeft" },
+        { "expect": { "text": "ㄋㄧ" } },
+        { "tap": "rsLeft" },
+        { "expect": { "text": "ㄋ" } },
+        { "tap": "rsLeft" }
+      ],
+      "expect": { "text": "" }
+    },
+    {
+      "name": "注音では y（LB+↑ の X）を打てない",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "press": ["lb", "dpadUp"] }, { "press": "x" }, { "release": ["x", "lb", "dpadUp"] }
+      ],
+      "expect": { "text": "" }
+    },
+    {
+      "name": "ㄗ は空韵（LB+↓ の X）で: ㄗˋ",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "press": ["lb", "dpadLeft"] }, { "press": "x" }, { "release": ["x", "lb", "dpadLeft"] },
+        { "press": ["lb", "dpadDown"] }, { "press": "x" }, { "release": ["x", "lb", "dpadDown"] },
+        { "tap": "a" }
+      ],
+      "expect": { "text": "ㄗˋ" }
+    },
+    {
+      "name": "打ちかけが無いときの RB は数字（簡体と同じ）",
+      "mode": "ZHUYIN",
+      "steps": [
+        { "tap": "rb" }
+      ],
+      "expect": { "text": "1" }
+    }
+  ]
+}

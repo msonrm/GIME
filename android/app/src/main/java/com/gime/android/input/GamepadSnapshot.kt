@@ -118,6 +118,35 @@ data class GamepadSnapshot(
             }
         }
 
+        /// 機器ごとの軸の値（スティック・HAT・トリガー）を 1 つにまとめ、`base` のボタン状態に重ねる。
+        ///
+        /// ★Joy-Con の L と R は**別々の機器**として届き、それぞれの MotionEvent には自分の軸しか
+        ///   載っていない（L の event では右スティックが 0）。1 つの状態へ順に上書きすると、片方が
+        ///   動くたびにもう片方のスティックが 0 に戻される。だから機器ごとに持って、ここで合成する。
+        ///   ボタン（KeyEvent）は元から機器を区別せず 1 つの状態に合わさるので、ここでは触らない。
+        ///   Android の Joy-Con 用キー割り当て（Vendor_057e_Product_2006/2007.kl）は縦持ちの
+        ///   2 本セット前提（L = 十字・L・ZL・左スティック、R = ABXY・R・ZR・右スティック）なので、
+        ///   軸を合成するだけで 1 台のゲームパッドになる（2026-11-21 に Pixel 10 で実測）。
+        /// - スティック: 機器の中で一番大きく倒れている値
+        /// - HAT（十字の軸）: どれかが押していれば押している
+        /// - トリガー: 最大値
+        fun mergeAxes(base: GamepadSnapshot, perDevice: Collection<GamepadSnapshot>): GamepadSnapshot {
+            fun stick(sel: (GamepadSnapshot) -> Float): Float =
+                perDevice.map(sel).maxByOrNull { kotlin.math.abs(it) } ?: 0f
+            return base.copy(
+                dpadUpHat = perDevice.any { it.dpadUpHat },
+                dpadDownHat = perDevice.any { it.dpadDownHat },
+                dpadLeftHat = perDevice.any { it.dpadLeftHat },
+                dpadRightHat = perDevice.any { it.dpadRightHat },
+                leftStickX = stick { it.leftStickX },
+                leftStickY = stick { it.leftStickY },
+                rightStickX = stick { it.rightStickX },
+                rightStickY = stick { it.rightStickY },
+                ltValueAxis = perDevice.maxOfOrNull { it.ltValueAxis } ?: 0f,
+                rtValueAxis = perDevice.maxOfOrNull { it.rtValueAxis } ?: 0f,
+            )
+        }
+
         /// InputDevice がゲームパッドかどうか判定する
         fun isGamepad(device: InputDevice?): Boolean {
             if (device == null) return false

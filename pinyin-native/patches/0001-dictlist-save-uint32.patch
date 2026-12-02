@@ -1,0 +1,33 @@
+--- a/jni/share/dictlist.cpp	2026-11-21 17:58:44.944128416 +0900
++++ b/jni/share/dictlist.cpp	2026-11-21 17:58:44.953128639 +0900
+@@ -384,14 +384,15 @@
+       NULL == scis_hz_ || NULL == scis_splid_ || 0 == scis_num_)
+     return false;
+ 
+-  if (fwrite(&scis_num_, sizeof(size_t), 1, fp) != 1)
++  uint32 scis_num32 = static_cast<uint32>(scis_num_);
++  if (fwrite(&scis_num32, sizeof(uint32), 1, fp) != 1)
+     return false;
+ 
+-  if (fwrite(start_pos_, sizeof(size_t), kMaxLemmaSize + 1, fp) !=
++  if (fwrite(start_pos_, sizeof(uint32), kMaxLemmaSize + 1, fp) !=
+       kMaxLemmaSize + 1)
+     return false;
+ 
+-  if (fwrite(start_id_, sizeof(size_t), kMaxLemmaSize + 1, fp) !=
++  if (fwrite(start_id_, sizeof(uint32), kMaxLemmaSize + 1, fp) !=
+       kMaxLemmaSize + 1)
+     return false;
+ 
+@@ -414,8 +415,10 @@
+ 
+   initialized_ = false;
+ 
+-  if (fread(&scis_num_, sizeof(uint32), 1, fp) != 1)
++  uint32 scis_num32 = 0;
++  if (fread(&scis_num32, sizeof(uint32), 1, fp) != 1)
+     return false;
++  scis_num_ = scis_num32;
+ 
+   if (fread(start_pos_, sizeof(uint32), kMaxLemmaSize + 1, fp) !=
+       kMaxLemmaSize + 1)

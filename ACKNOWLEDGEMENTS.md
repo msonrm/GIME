@@ -183,3 +183,26 @@ Public Domain Dataです。使用・変更・配布に関しては一切の制�
 商品などに組み込むことも自由に行なってください。すでにいくつかの辞書には沖縄辞書が採用されています。
 勝手ながら、沖縄辞書に寄贈された辞書も in the Public Domain' 扱いとさせていただきます。
 ```
+
+## PinyinIME / HanLP / pinyin-data — GIME の中国語（拼音・注音。Android / iOS）
+
+中国語のピンイン → 漢字変換は **AOSP PinyinIME**（旧 Google 拼音）のエンジン。Android 版は NDK で
+コンパイルした `libgime_pinyin.so`、iOS 版は同じソースを Swift Package（`pinyin-native/apple/`）で
+アプリに静的リンクしている。簡体の辞書は PinyinIME の原文辞書に、HanLP の語彙・頻度と
+pinyin-data / phrase-pinyin-data の読み、GIME 自前の補足語彙を足して組み直したもの
+（`dict_pinyin.dat`）。組み方は `pinyin-native/README.md`。
+
+- **PinyinIME** — https://android.googlesource.com/platform/packages/inputmethods/PinyinIME
+  - **License:** Apache License 2.0（Copyright (C) 2009 The Android Open Source Project）
+- **HanLP** — https://github.com/hankcs/HanLP（`data/dictionary/CoreNatureDictionary.txt`・`pinyin/pinyin.txt`）
+  - **License:** Apache License 2.0
+- **pinyin-data** — https://github.com/mozillazg/pinyin-data
+  - **License:** MIT License（Copyright (c) 2016 mozillazg）
+- **phrase-pinyin-data** — https://github.com/mozillazg/phrase-pinyin-data（`pinyin.txt` のみ）
+  - **License:** MIT License（Copyright (c) 2017 mozillazg）
+
+- **小麥注音（McBopomofo）** — https://github.com/openvanilla/McBopomofo（`Source/Data/` の
+  BPMFBase / BPMFMappings / phrase.occ / heterophony*.list。注音〈繁體〉の辞書と、声調で候補を並べ替える字の声調の表）
+  - **License:** MIT License（Copyright (c) 2011-2026 Mengjuei Hsieh et al.）
+
+Apache License 2.0 の全文: https://www.apache.org/licenses/LICENSE-2.0

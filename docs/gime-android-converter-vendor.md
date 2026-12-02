@@ -173,4 +173,4 @@ Android のこの vendor 方式は、上流が Maven/JitPack 公開していな�
   `swift-kana-kanaji`、`kana-kanji-conversion-c-plus-plus`
 - 同期スクリプト: `android/scripts/sync-kazuma-converter.sh`
 - ファサード: `android/app/src/main/java/com/gime/android/engine/JapaneseConverter.kt`
-- ライセンス表示: `android/app/src/main/java/com/gime/android/ui/SettingsScreen.kt`
+- ライセンス表示: `android/app/src/main/java/com/gime/android/ui/SettingsSections.kt`（2026-11-19 に `SettingsScreen.kt` から改名）

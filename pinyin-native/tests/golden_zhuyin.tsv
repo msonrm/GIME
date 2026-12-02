@@ -1,0 +1,24 @@
+# 注音（繁體・台湾）の辞書のゴールデン。ピンイン<TAB>期待する 1 位。build-dict.sh が毎回回す。
+# 辞書 = 小麥注音（McBopomofo）のデータから組み立てたもの（tools/merge_zhuyin.py）。
+# ★声調は PinyinIME に渡らないので、ここは声調なしの綴りで引いた結果（声調は GIME 側で並べ替えに使う）
+#
+# --- 基本 ---
+ni'hao	你好
+wo'men	我們
+xue'xiao	學校
+zhong'guo	中國
+jin'tian'tian'qi'hen'hao	今天天氣很好
+ta'men'zai'xue'xiao	他們在學校
+# --- 台湾の語彙（簡体の辞書とは違う語になる） ---
+tai'wan	台灣
+ruan'ti	軟體
+zi'xun	資訊
+wang'lu	網路
+ji'cheng'che	計程車
+wo'xiang'qu'tai'bei	我想去台北
+# --- 多音字・ü ---
+yin'hang	銀行
+chong'xin	重新
+zhang'da	長大
+nv'er	女兒
+lv'se	綠色

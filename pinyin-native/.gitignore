@@ -1,0 +1,10 @@
+# 上流のチェックアウト（fetch-src.sh）・資料のキャッシュ・成果物。どれも毎回作り直せる
+.src/
+.cache/
+dist/
+dist-android/
+# iOS 偵察用パッケージ（apple/assemble.sh が毎回コピーする）と SPM の作業場所
+apple/Sources/PinyinIME/upstream/
+apple/Tests/PinyinIMETests/Dicts/
+apple/.build/
+apple/.swiftpm/

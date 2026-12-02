@@ -14,6 +14,10 @@ enum GamepadInputMode: CaseIterable {
     case english
     case korean
     case devanagari
+    /// 中国語（簡体）。2 打式双拼 → PinyinIME。★辞書が入っていないビルドでは出さない
+    case chinese
+    /// 注音（繁體・台湾）。声母 → 韵母 → 声調の 3 打 → PinyinIME（小麥注音のデータの辞書）
+    case zhuyin
 
     var label: String {
         switch self {
@@ -21,8 +25,26 @@ enum GamepadInputMode: CaseIterable {
         case .english: return "EN"
         case .korean: return "한국어"
         case .devanagari: return "देव"
+        case .chinese: return "拼音"
+        case .zhuyin: return "注音"
         }
     }
+
+    /// 設定画面の一覧に出す名前。★中国語の 2 つは**打ち方の名前**（拼音 / 注音）で札を揃え、
+    /// 出る字体は設定でだけ書き足す（Android と同じ）
+    var settingsLabel: String {
+        switch self {
+        case .chinese: return "拼音（简体）"
+        case .zhuyin: return "注音（繁體）"
+        default: return label
+        }
+    }
+
+    /// 中国語の 2 モードか
+    var isChinese: Bool { self == .chinese || self == .zhuyin }
+
+    /// 最初から Start の巡回に入れるモード。★中国語は後から足したので既定ではオフ（設定でオンにする）
+    static let defaultEnabled: [GamepadInputMode] = [.japanese, .english, .korean, .devanagari]
 
     /// サイクル順（有効なモードのみ、配列の順序に従う）
     func next(enabledModes: [GamepadInputMode]) -> GamepadInputMode {

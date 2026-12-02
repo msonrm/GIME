@@ -1,0 +1,240 @@
+package com.gime.android.ui
+
+import android.widget.EditText
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gime.android.engine.JapaneseConverter
+
+/// 準備の状態。`MainActivity` が resume・フォーカス復帰・コントローラーの抜き差しのたびに読み直す
+data class SetupState(
+    /// GIME がシステムの設定で有効になっているか
+    val imeEnabled: Boolean = false,
+    /// いま使う入力方法が GIME か
+    val imeSelected: Boolean = false,
+    /// 接続中のコントローラーの名前
+    val controllers: List<String> = emptyList(),
+)
+
+/**
+ * GIME のメイン画面 = 設定。
+ *
+ * ★アプリ単体のエディタ + 独立したビジュアライザは 2026-11-19 に撤去した。ゲームパッドを
+ *   受けるのは IME だけで、この画面はゲームパッドに触らない。試し打ちの欄も**普通の入力欄**で、
+ *   システムの IME として GIME が呼ばれる（＝ほかのアプリで打つのと同じ道を通る）。
+ *
+ * 並び: 準備 → 試し打ち → 言語 → 辞書 → このアプリについて / ライセンス。
+ * ★試し打ちを上の方に置くのは、IME が出ると画面が縮む（adjustResize）ので、欄が下にあると
+ *   IME に隠れるから。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(
+    setup: SetupState,
+    converter: JapaneseConverter,
+    onOpenImeSettings: () -> Unit,
+    onPickIme: () -> Unit,
+    /// IME の帯の歯車から開かれた回数。増えるたびに設定（言語・コントローラー）の位置まで送る
+    showSettingsRequest: Int = 0,
+) {
+    var showDictionary by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    /// 設定の節（言語）の上端。スクロールする中身の中での位置
+    var settingsTop by remember { mutableStateOf(-1) }
+    var handledRequest by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(showSettingsRequest, settingsTop) {
+        if (showSettingsRequest > handledRequest) showDictionary = false
+        if (showSettingsRequest > handledRequest && settingsTop >= 0) {
+            scroll.animateScrollTo(settingsTop)
+            handledRequest = showSettingsRequest
+        }
+    }
+    if (showDictionary) {
+        BackHandler { showDictionary = false }
+        DictionaryScreen(converter = converter, onClose = { showDictionary = false })
+        return
+    }
+
+    Scaffold(
+        topBar = { CenterAlignedTopAppBar(title = { Text("GIME") }) },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp)
+                .verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Spacer(Modifier.height(4.dp))
+            SetupSection(setup, onOpenImeSettings, onPickIme)
+            TrialSection(setup)
+            Column(
+                modifier = Modifier.onGloballyPositioned { settingsTop = it.positionInParent().y.toInt() },
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                ModeSettingsSections()
+                ControllerSettingsSection()
+            }
+            DictionarySection(onOpen = { showDictionary = true })
+            AboutSections()
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+// MARK: - 準備
+
+@Composable
+private fun SetupSection(
+    setup: SetupState,
+    onOpenImeSettings: () -> Unit,
+    onPickIme: () -> Unit,
+) {
+    SectionHeader("準備")
+    SectionCard {
+        SetupRow(
+            title = "1. GIME を有効にする",
+            done = setup.imeEnabled,
+            actionLabel = "IME 設定を開く",
+            actionEnabled = true,
+            onAction = onOpenImeSettings,
+        )
+        SetupRow(
+            title = "2. GIME に切り替える",
+            done = setup.imeSelected,
+            actionLabel = "切り替える",
+            // 有効になっていない IME は切替の一覧に出ない
+            actionEnabled = setup.imeEnabled,
+            onAction = onPickIme,
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+        // ★名前は見出しの**下**に置く。横に並べると、機器の名前が長いとき
+        //   （"Sony Interactive Entertainment DualSense Wireless Controller"）に幅を全部取り、
+        //   weight の見出しが幅 0 に潰れて 1 字ずつ縦に折り返した（Pixel 10 で実測）
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text("コントローラー")
+            Text(
+                text = if (setup.controllers.isEmpty()) "未接続" else setup.controllers.joinToString("\n"),
+                fontSize = 13.sp,
+                color = if (setup.controllers.isEmpty()) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupRow(
+    title: String,
+    done: Boolean,
+    actionLabel: String,
+    actionEnabled: Boolean,
+    onAction: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, modifier = Modifier.weight(1f))
+        if (done) {
+            Text(
+                "✓ 済み",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+            )
+        } else {
+            FilledTonalButton(onClick = onAction, enabled = actionEnabled) { Text(actionLabel) }
+        }
+    }
+}
+
+// MARK: - 試し打ち
+
+/// ★試し打ちの欄は Compose の TextField ではなく**素の EditText**。
+///   IME が変換中の文節に付ける装飾（選んでいる文節の背景色）を、Compose の入力欄は描かない
+///   （span を落とす）。Chrome・Google アプリ・Keep では描かれるのに、ここだけ見えなかった
+///   （Pixel 10 で実測）。ほかのアプリで打つのと同じ見え方にするため、相手として一番多い形に揃える。
+@Composable
+private fun TrialSection(setup: SetupState) {
+    SectionHeader("試し打ち")
+    val colors = MaterialTheme.colorScheme
+    val textColor = colors.onSurface.toArgb()
+    val hintColor = colors.onSurfaceVariant.toArgb()
+    val density = LocalDensity.current
+    val pad = with(density) { 16.dp.roundToPx() }
+    AndroidView(
+        factory = { context ->
+            EditText(context).apply {
+                id = android.view.View.generateViewId()  // 回転などで中身を保持する
+                hint = "ここをタップして、ゲームパッドで打つ"
+                textSize = 18f
+                minLines = 4
+                gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                background = null
+                setPadding(pad, pad, pad, pad)
+            }
+        },
+        update = { edit ->
+            edit.setTextColor(textColor)
+            edit.setHintTextColor(hintColor)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.outline, RoundedCornerShape(4.dp)),
+    )
+    if (!setup.imeSelected) {
+        Text(
+            "GIME に切り替えると、ここでゲームパッドで打てます（上の「準備」）。",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+}
+
+// MARK: - 辞書
+
+@Composable
+private fun DictionarySection(onOpen: () -> Unit) {
+    SectionHeader("辞書")
+    SectionCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("ユーザー辞書と学習", modifier = Modifier.weight(1f))
+            Text("▶", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        }
+    }
+}

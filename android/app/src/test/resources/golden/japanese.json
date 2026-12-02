@@ -1,0 +1,342 @@
+{
+  "_comment": "GIME Android 日本語モードのゴールデン。形式は README.md。時刻は 1 フレーム 50ms で進む（wait で足す）。変換（LS↓）は Mozc の native が要るので収録しない",
+  "cases": [
+    {
+      "name": "RB 単押しで「あ」",
+      "steps": [{ "tap": "rb" }],
+      "expect": { "text": "あ", "composing": "あ", "log": ["ins:あ"] }
+    },
+    {
+      "name": "← を押したまま RB で「か」",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "press": "rb" },
+        { "release": "rb" },
+        { "release": "dpadLeft" }
+      ],
+      "expect": { "text": "か", "composing": "か", "log": ["ins:か"] }
+    },
+    {
+      "name": "母音が先でも、窓（300ms）の中で子音を足せば置き換わる（い → き）",
+      "steps": [
+        { "press": "x" },
+        { "press": "dpadLeft" },
+        { "release": ["x", "dpadLeft"] }
+      ],
+      "expect": { "text": "き", "composing": "き", "log": ["ins:い", "ins:き/1"] }
+    },
+    {
+      "name": "窓を過ぎてから子音を足すと別の字になる（い → いき）",
+      "steps": [
+        { "press": "x" },
+        { "wait": 300 },
+        { "press": "dpadLeft" },
+        { "release": ["x", "dpadLeft"] }
+      ],
+      "expect": { "text": "いき", "log": ["ins:い", "ins:き"] }
+    },
+    {
+      "name": "子音を押したまま母音を替えて続けて打つ（かこ）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "tap": "a" },
+        { "release": "dpadLeft" }
+      ],
+      "expect": { "text": "かこ", "composing": "かこ", "log": ["ins:か", "ins:こ"] }
+    },
+    {
+      "name": "母音を押したまま D-pad の向きを替えると別の字（かさ）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "press": "rb" },
+        { "press": "dpadUp", "release": "dpadLeft" },
+        { "release": ["rb", "dpadUp"] }
+      ],
+      "expect": { "text": "かさ", "log": ["ins:か", "ins:さ"] }
+    },
+    {
+      "name": "LB+↓ はわ行（わ・を・ん・ー・？）",
+      "steps": [
+        { "press": ["lb", "dpadDown"] },
+        { "tap": "rb" },
+        { "tap": "x" },
+        { "tap": "y" },
+        { "tap": "b" },
+        { "tap": "a" },
+        { "release": ["lb", "dpadDown"] }
+      ],
+      "expect": { "text": "わをんー？" }
+    },
+    {
+      "name": "LT 単独で拗音（か → きゃ）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "tap": "lt" }
+      ],
+      "expect": { "text": "きゃ", "composing": "きゃ", "log": ["ins:か", "ins:きゃ/1"] }
+    },
+    {
+      "name": "LT 単独で小書き（や → ゃ）",
+      "steps": [
+        { "press": ["lb", "dpadUp"] },
+        { "tap": "rb" },
+        { "release": ["lb", "dpadUp"] },
+        { "tap": "lt" }
+      ],
+      "expect": { "text": "ゃ", "log": ["ins:や", "ins:ゃ/1"] }
+    },
+    {
+      "name": "LT+RT で「っ」・ん は出ない",
+      "steps": [
+        { "press": "lt" },
+        { "press": "rt" },
+        { "release": "lt" },
+        { "release": "rt" }
+      ],
+      "expect": { "text": "っ", "log": ["ins:っ"] }
+    },
+    {
+      "name": "RT が先・LT が後でも「っ」",
+      "steps": [
+        { "press": "rt" },
+        { "press": "lt" },
+        { "release": "lt" },
+        { "release": "rt" }
+      ],
+      "expect": { "text": "っ", "log": ["ins:っ"] }
+    },
+    {
+      "name": "LT+RT のあと RT を 300ms より長く握っていても ん は出ない",
+      "steps": [
+        { "press": "lt" },
+        { "press": "rt" },
+        { "release": "lt" },
+        { "wait": 400 },
+        { "release": "rt" }
+      ],
+      "expect": { "text": "っ", "log": ["ins:っ"] }
+    },
+    {
+      "name": "「っ」の直後 300ms 以内の RT は ん を出さない（バウンド対策）",
+      "steps": [
+        { "press": "lt" },
+        { "press": "rt" },
+        { "release": ["lt", "rt"] },
+        { "tap": "rt" }
+      ],
+      "expect": { "text": "っ", "log": ["ins:っ"] }
+    },
+    {
+      "name": "「っ」から 300ms を過ぎれば RT で ん",
+      "steps": [
+        { "press": "lt" },
+        { "press": "rt" },
+        { "release": ["lt", "rt"] },
+        { "wait": 400 },
+        { "tap": "rt" }
+      ],
+      "expect": { "text": "っん", "log": ["ins:っ", "ins:ん"] }
+    },
+    {
+      "name": "RT 単押しで「ん」",
+      "steps": [{ "tap": "rt" }],
+      "expect": { "text": "ん", "composing": "ん", "log": ["ins:ん"] }
+    },
+    {
+      "name": "RT 連打で ん → を → んを → ん（4 打で戻る）",
+      "steps": [{ "tap": "rt" }, { "tap": "rt" }, { "tap": "rt" }, { "tap": "rt" }],
+      "expect": {
+        "text": "ん",
+        "composing": "ん",
+        "log": ["ins:ん", "ins:を/1", "ins:んを/1", "ins:ん/2"]
+      }
+    },
+    {
+      "name": "RT の間が窓（400ms）より空くと巡回せず ん が 2 つ",
+      "steps": [{ "tap": "rt" }, { "wait": 500 }, { "tap": "rt" }],
+      "expect": { "text": "んん", "log": ["ins:ん", "ins:ん"] }
+    },
+    {
+      "name": "RT 巡回は別の字を挟むと切れる（ん・あ・ん）",
+      "steps": [{ "tap": "rt" }, { "tap": "rb" }, { "tap": "rt" }],
+      "expect": { "text": "んあん", "log": ["ins:ん", "ins:あ", "ins:ん"] }
+    },
+    {
+      "name": "RS↑ で濁点・半濁点を巡回（は → ば → ぱ → は）",
+      "steps": [
+        { "press": "lb" },
+        { "tap": "rb" },
+        { "release": "lb" },
+        { "tap": "rsUp" },
+        { "expect": { "text": "ば" } },
+        { "tap": "rsUp" },
+        { "expect": { "text": "ぱ" } },
+        { "tap": "rsUp" }
+      ],
+      "expect": {
+        "text": "は",
+        "composing": "は",
+        "log": ["ins:は", "ins:ば/1", "ins:ぱ/1", "ins:は/1"]
+      }
+    },
+    {
+      "name": "RS↑ 半濁音の無い行は清音に戻る（か → が → か）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "tap": "rsUp" },
+        { "tap": "rsUp" }
+      ],
+      "expect": { "text": "か", "log": ["ins:か", "ins:が/1", "ins:か/1"] }
+    },
+    {
+      "name": "RS→ で長音（かー）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "tap": "rsRight" }
+      ],
+      "expect": { "text": "かー", "composing": "かー" }
+    },
+    {
+      "name": "RS↓ で句読点を巡回（、→ 。→ 全角空白）、4 打目は新しい 、",
+      "steps": [{ "tap": "rsDown" }, { "tap": "rsDown" }, { "tap": "rsDown" }, { "tap": "rsDown" }],
+      "expect": {
+        "text": "　、",
+        "log": ["ins:、", "ins:。/1", "ins:　/1", "ins:、"]
+      }
+    },
+    {
+      "name": "RS↓ は打ちかけのかなを確定してから句読点を入れる",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "tap": "rsDown" }
+      ],
+      "expect": { "text": "か、", "composing": "", "log": ["ins:か", "finalize", "ins:、"] }
+    },
+    {
+      "name": "RS← で打ちかけの末尾を 1 字消す",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "tap": "x" },
+        { "release": "dpadLeft" },
+        { "tap": "rsLeft" }
+      ],
+      "expect": { "text": "か", "composing": "か", "log": ["ins:か", "ins:き", "del"] }
+    },
+    {
+      "name": "RS 押し込みで打ちかけを全部消す",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "tap": "x" },
+        { "release": "dpadLeft" },
+        { "tap": "r3" }
+      ],
+      "expect": { "text": "", "composing": "", "log": ["ins:か", "ins:き", "ins:/2"] }
+    },
+    {
+      "name": "LS 押し込み: 打ちかけがあれば確定する（改行しない）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "tap": "l3" }
+      ],
+      "expect": { "text": "か", "composing": "", "log": ["ins:か"] }
+    },
+    {
+      "name": "LS 押し込み: 打ちかけが無ければ改行",
+      "steps": [{ "tap": "l3" }],
+      "expect": { "text": "\n", "log": ["newline"] }
+    },
+    {
+      "name": "LS 押し込みの 250ms 以内の 2 度目は無視する（チャタリング対策）",
+      "steps": [{ "tap": "l3" }, { "tap": "l3" }],
+      "expect": { "text": "\n", "log": ["newline"] }
+    },
+    {
+      "name": "LS 押し込みも 250ms 空ければ 2 回効く",
+      "steps": [{ "tap": "l3" }, { "wait": 300 }, { "tap": "l3" }],
+      "expect": { "text": "\n\n", "log": ["newline", "newline"] }
+    },
+    {
+      "name": "LT を押しながら LS 押し込み = Ctrl+Enter（確定してから送る・拗音は出ない）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "press": "lt" },
+        { "tap": "l3" },
+        { "release": "lt" }
+      ],
+      "expect": { "text": "か", "composing": "", "log": ["ins:か", "ctrlEnter"] }
+    },
+    {
+      "name": "Start でモードが英語へ進み、打ちかけは確定する",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "tap": "rb" },
+        { "release": "dpadLeft" },
+        { "tap": "start" }
+      ],
+      "expect": { "text": "か", "composing": "", "mode": "ENGLISH", "log": ["ins:か"] }
+    },
+    {
+      "name": "RT+LS→ で範囲選択。★離しても「ん」は出ない（editor-mock で踏んだ「選んだ字が『ん』に化ける」）",
+      "steps": [
+        { "press": "rt" },
+        { "press": "lsRight" },
+        { "release": "lsRight" },
+        { "press": "lsRight" },
+        { "release": "lsRight" },
+        { "release": "rt" }
+      ],
+      "expect": { "text": "", "log": ["sel:1", "sel:1"] }
+    },
+    {
+      "name": "RT+LS↑↓ は 1 行ずつ選択",
+      "steps": [
+        { "press": "rt" },
+        { "press": "lsDown" },
+        { "release": "lsDown" },
+        { "press": "lsUp" },
+        { "release": "lsUp" },
+        { "release": "rt" }
+      ],
+      "expect": { "text": "", "log": ["selV:1", "selV:-1"] }
+    },
+    {
+      "name": "打ちかけがあれば確定してから選択に入る（範囲を 2 つ同時に持たない）",
+      "steps": [
+        { "press": "dpadLeft" },
+        { "press": "rb" },
+        { "release": ["rb", "dpadLeft"] },
+        { "wait": 500 },
+        { "press": "rt" },
+        { "press": "lsLeft" },
+        { "release": "lsLeft" },
+        { "release": "rt" }
+      ],
+      "expect": { "text": "か", "composing": "", "log": ["ins:か", "finalize", "sel:-1"] }
+    },
+    {
+      "name": "RT を押して何も倒さずに離せば、いつもどおり「ん」",
+      "steps": [{ "press": "rt" }, { "release": "rt" }],
+      "expect": { "text": "ん", "log": ["ins:ん"] }
+    },
+    {
+      "name": "選択が無ければ LS↓ はカーソル下（再変換に入らない）",
+      "steps": [{ "press": "lsDown" }, { "release": "lsDown" }],
+      "expect": { "text": "", "log": ["curV:1"] }
+    }
+  ]
+}

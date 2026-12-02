@@ -101,7 +101,17 @@ class GamepadInputManager {
     /// 候補表示ウィンドウの先頭（フォーカス中の文節の候補リストに適用）
     var japaneseWindowStart: Int by mutableStateOf(0)
         private set
-    private val japaneseWindowSize: Int = 9
+    /// 1 ページの候補数。★9 件は狭い画面では多すぎる（実機の指摘）。
+    /// 5 件 × 8 ページ = 40 件（`JapaneseConverter.MAX_CANDIDATES`）で点列が常に出る
+    private val japaneseWindowSize: Int = 5
+
+    /// フォーカス中の文節の候補のページ数（点列の数）
+    val japanesePageCount: Int
+        get() = (japaneseCandidates.size + japaneseWindowSize - 1) / japaneseWindowSize
+
+    /// いま表示しているページ（0 始まり）
+    val japanesePageIndex: Int
+        get() = japaneseWindowStart / japaneseWindowSize
 
     /// フォーカス中の文節の候補リスト（UI 表示用）
     val japaneseCandidates: List<JapaneseConverter.Candidate>
@@ -123,6 +133,71 @@ class GamepadInputManager {
     /// ウィンドウ内での選択 index
     val japaneseSelectedIndexInWindow: Int
         get() = selectedJapaneseCandidateIndex - japaneseWindowStart
+
+    // 中国語の打ちかけ（`ChineseComposer` の写し。Compose が見張るのはこちら）
+    /// 打ちかけがあるか（声母だけ打った状態も含む）
+    var chineseComposing: Boolean by mutableStateOf(false)
+        private set
+    /// 韵母待ちか（ビジュアライザは韵母表を出す）
+    var chineseExpectingFinal: Boolean by mutableStateOf(false)
+        private set
+    /// 打ちかけの声母（韵母待ちのときだけ。零声母は空文字）
+    var chinesePendingInitial: String? by mutableStateOf(null)
+        private set
+    /// 声調待ちか（注音のみ。ビジュアライザは声調の表を出す）
+    var chineseExpectingTone: Boolean by mutableStateOf(false)
+        private set
+    /// 声調を待っている音節（注音のみ。PinyinIME の綴り）
+    var chinesePendingSyllable: String? by mutableStateOf(null)
+        private set
+    var chineseVisibleCandidates: List<String> by mutableStateOf(emptyList())
+        private set
+    var chineseSelectedInWindow: Int by mutableStateOf(0)
+        private set
+    var chinesePageCount: Int by mutableStateOf(0)
+        private set
+    var chinesePageIndex: Int by mutableStateOf(0)
+        private set
+    /// 部分確定した字数。候補の札は打ちかけのこの字数ぶん後ろ（確定していない所の頭）に出す
+    var chineseFixedLen: Int by mutableStateOf(0)
+        private set
+
+    // MARK: - 打ちかけと候補の札（言語をまたいだ見え方）
+
+    /// 入力欄に打ちかけ（composing）があるか。★IME はこれで composing を続けるか決める
+    val isComposing: Boolean
+        get() = hiraganaBuffer.isNotEmpty() || isConverting || chineseComposing
+
+    /// 候補の札を出すか
+    val popupVisible: Boolean
+        get() = when {
+            isChineseMode -> chineseComposing && chineseVisibleCandidates.isNotEmpty()
+            else -> isConverting && japaneseCandidates.size > 1
+        }
+
+    /// 札に並べる候補（1 ページ分）
+    val popupCandidates: List<String>
+        get() = if (isChineseMode) chineseVisibleCandidates
+        else visibleJapaneseCandidates.map { it.surface }
+
+    val popupSelectedInWindow: Int
+        get() = if (isChineseMode) chineseSelectedInWindow
+        else japaneseSelectedIndexInWindow
+
+    val popupPageCount: Int
+        get() = if (isChineseMode) chinesePageCount else japanesePageCount
+
+    val popupPageIndex: Int
+        get() = if (isChineseMode) chinesePageIndex else japanesePageIndex
+
+    /// 札を置く字の位置（打ちかけの先頭からの字数）。日本語 = 選んでいる文節の頭、
+    /// 中国語 = 部分確定していない所の頭
+    val popupAnchorOffset: Int
+        get() = if (isChineseMode) chineseFixedLen
+        else bunsetsuCandidates.take(focusedBunsetsuIndex).withIndex().sumOf { (i, cands) ->
+            val idx = bunsetsuSelectedIndices.getOrNull(i) ?: 0
+            cands.getOrNull(idx)?.surface?.length ?: 0
+        }
 
     // ビジュアライザ用のボタン押下状態（UI が Compose で observe する）
     var btnLB: Boolean by mutableStateOf(false); private set
@@ -158,6 +233,7 @@ class GamepadInputManager {
         if (newList.isEmpty()) return
         enabledModes = newList
         if (currentMode !in newList) {
+            if (isChineseMode) chineseCommitAll()
             currentMode = newList.first()
             // 切替時のリセット（Start ボタン切替と同じハウスキーピング）
             eagerChar = null
@@ -184,6 +260,31 @@ class GamepadInputManager {
     var onDeleteBackward: (() -> Unit)? = null
     var onCursorMove: ((offset: Int) -> Unit)? = null
     var onCursorMoveVertical: ((direction: Int) -> Unit)? = null
+    /// 範囲選択（日本語の RT+LS）。選択の動く端を 1 字 / 1 行ずつ動かす（= Shift+矢印キー）
+    var onSelectMove: ((offset: Int) -> Unit)? = null
+    var onSelectMoveVertical: ((direction: Int) -> Unit)? = null
+    /// 入力欄でいま選択している字（無ければ null か空）。選択中の LS↓ = 再変換で読む
+    var onGetSelectedText: (() -> CharSequence?)? = null
+
+    /// 入力欄に選択（範囲）があるか。IME の `onUpdateSelection` から [onSelectionChanged] で入る。
+    /// ★ビジュアライザの札（LS↓ = 再変換）と、LS↓ をカーソル移動にするか再変換にするかの判断に使う
+    var hasSelection: Boolean by mutableStateOf(false)
+        private set
+
+    fun onSelectionChanged(selected: Boolean) {
+        if (hasSelection != selected) hasSelection = selected
+    }
+
+    /// 再変換中の元の表記。R3（取り消し）で**元の字に戻す**ために持つ（null = 通常の変換）
+    private var reconvertOriginal: String? = null
+
+    /// RT を範囲選択（RT+LS）に使ったか。★使ったら離しても「ん」を出さない
+    ///   （editor-mock で「文書の端で選択を伸ばすと、選んだ字が『ん』に化ける」を踏んだ —— 動けたかどうかに
+    ///   関わらず、向きを入れた時点で立てる）。RT の押下エッジでは消さず、離したときに消す
+    private var rtUsedForSelection = false
+
+    /// 再変換に入れる選択の長さの上限（字）。Mozc の 1 回の変換に収まる長さに留める
+    private val RECONVERT_MAX = 64
 
     // MARK: - 出力の入口（句読点・RT の巡回を切る）
 
@@ -220,6 +321,16 @@ class GamepadInputManager {
         breakCycles()
         onCursorMoveVertical?.invoke(direction)
     }
+
+    private fun emitSelect(offset: Int) {
+        breakCycles()
+        onSelectMove?.invoke(offset)
+    }
+
+    private fun emitSelectVertical(direction: Int) {
+        breakCycles()
+        onSelectMoveVertical?.invoke(direction)
+    }
     var onConfirmOrNewline: (() -> Unit)? = null
     /// LT 押下中の LS click で発火。Slack/Discord 等の「Ctrl+Enter で送信」用に IME 経由で
     /// Ctrl+Enter を host アプリへ送る想定。実装側で no-op にしてもよい。
@@ -240,6 +351,35 @@ class GamepadInputManager {
     var coroutineScope: CoroutineScope? = null
     private val koreanComposer = KoreanComposer()
     private val devanagariComposer = DevanagariComposer()
+
+    /// 中国語（簡体）のピンイン → 漢字の変換エンジン。null なら簡体モードは打ちかけを作らない。
+    /// 実機では `PinyinNative.engine(SIMPLIFIED)`、テストでは偽物を入れる
+    var pinyinEngine: PinyinEngine? = null
+        set(value) {
+            field = value
+            simplifiedComposer = value?.let { ChineseComposer(it) }
+            syncChineseState()
+        }
+    private var simplifiedComposer: ChineseComposer? = null
+
+    /// 注音（繁體）の変換エンジンと、候補の並べ替えに使う字の声調の表
+    fun setZhuyinEngine(engine: PinyinEngine?, tones: Map<Char, Set<String>>?) {
+        zhuyinComposer = engine?.let { ChineseComposer(it, zhuyin = true, tones = tones) }
+        syncChineseState()
+    }
+    private var zhuyinComposer: ChineseComposer? = null
+
+    /// いまのモードの打ちかけ（簡体 / 注音）
+    private val chineseComposer: ChineseComposer?
+        get() = if (currentMode == GamepadInputMode.ZHUYIN) zhuyinComposer else simplifiedComposer
+
+    /// 中国語のモード（簡体・注音）か
+    val isChineseMode: Boolean
+        get() = currentMode == GamepadInputMode.CHINESE || currentMode == GamepadInputMode.ZHUYIN
+    /// 入力欄に出している中国語の打ちかけの字数（差し替え用）
+    private var chineseComposingLen: Int = 0
+    /// 直前の打鍵の時刻（同時押しの差し替え用）
+    private var chineseStrikeTime: Long = 0
 
     // MARK: - Private State
 
@@ -433,7 +573,10 @@ class GamepadInputManager {
     }
 
     /// スナップショットを更新して処理する（KeyEvent / MotionEvent から呼ばれる）
-    fun updateSnapshot(snapshot: GamepadSnapshot) {
+    ///
+    /// `now` は単調増加の時刻（ms）。実機では既定値の `SystemClock.uptimeMillis()` を使い、
+    /// テストでは時刻を明示して渡す（chord 窓・多段タップ・debounce を決定的に再現するため）。
+    fun updateSnapshot(snapshot: GamepadSnapshot, now: Long = SystemClock.uptimeMillis()) {
         val newBits = computeRelevantBits(snapshot)
         // 決定に影響しない変化（アナログ軸の軽微なノイズ等）は早期リターン。
         // ただし LT 長押し判定が進行中のときは時間経過を拾うため処理を続行。
@@ -448,7 +591,7 @@ class GamepadInputManager {
         lastRelevantBits = newBits
         currentSnapshot = snapshot
         updateVisualState(snapshot)
-        handleSnapshot(snapshot)
+        handleSnapshot(snapshot, now)
     }
 
     /// ビジュアライザ用のボタン押下状態を最新化する
@@ -467,8 +610,7 @@ class GamepadInputManager {
 
     // MARK: - メイン入力処理
 
-    private fun handleSnapshot(gp: GamepadSnapshot) {
-        val now = SystemClock.uptimeMillis()
+    private fun handleSnapshot(gp: GamepadSnapshot, now: Long) {
 
         val consonant = ConsonantState(
             dpadUp = gp.dpadUp,
@@ -559,6 +701,8 @@ class GamepadInputManager {
             if (currentMode == GamepadInputMode.JAPANESE) {
                 resetComposingState()
             }
+            // 中国語の打ちかけは文全体（候補 0）で確定する。★ピンインのまま残さない
+            if (isChineseMode) chineseCommitAll()
             currentMode = currentMode.next(enabledModes)
             // モード切替時にリセット
             eagerChar = null
@@ -622,6 +766,9 @@ class GamepadInputManager {
                     } else {
                         emitDelete()
                     }
+                } else if (isChineseMode) {
+                    // 中国語: 打ちかけがあれば 1 打戻す（部分確定があれば先にそれを 1 つ戻す）
+                    if (chineseComposer?.backspace() == true) chineseUpdateComposing() else emitDelete()
                 } else {
                     emitDelete()
                 }
@@ -719,19 +866,68 @@ class GamepadInputManager {
                             rStickDownLastTime = 0
                         }
                     }
+                    GamepadInputMode.CHINESE, GamepadInputMode.ZHUYIN -> {
+                        // 句読点は文の区切りなので、打ちかけを文全体で確定してから出す。
+                        // ★確定は字を送る（emitInsert）ので巡回が切れる（breakCycles）—— 数えたばかりの
+                        //   回数が 0 に戻り、最後の段（！で 1 字差し替え）に落ちて確定した字を食う
+                        //   （ゴールデンで発見）。確定のあとで回数と時刻を戻す
+                        if (rStickDownTapCount == 1 && chineseComposing) {
+                            chineseCommitAll()
+                            rStickDownTapCount = 1
+                            rStickDownLastTime = now
+                        }
+                        when (rStickDownTapCount) {
+                            // ， → 。 → ？ → ！（全角。中国語の文中に置くのは全角）
+                            1 -> onDirectInsert?.invoke("，", 0)
+                            2 -> onDirectInsert?.invoke("。", 1)
+                            3 -> onDirectInsert?.invoke("？", 1)
+                            else -> {
+                                onDirectInsert?.invoke("！", 1)
+                                rStickDownTapCount = 0
+                                rStickDownLastTime = 0
+                            }
+                        }
+                    }
                 }
             }
         }
 
         // --- 左スティック: 日本語変換/カーソル移動 ---
         val inJapanese = currentMode == GamepadInputMode.JAPANESE
+        val lsEdge = (lStickLeft && !prevLStickLeft) || (lStickRight && !prevLStickRight) ||
+            (lStickUp && !prevLStickUp) || (lStickDown && !prevLStickDown)
         when {
+            isChineseMode && chineseComposing -> {
+                // 中国語の打ちかけ中: 上下で候補、左右でページ（カーソルは動かさない）
+                val c = chineseComposer
+                if (c != null) {
+                    var moved = false
+                    if (lStickDown && !prevLStickDown) { c.moveSelection(+1); moved = true }
+                    if (lStickUp && !prevLStickUp) { c.moveSelection(-1); moved = true }
+                    if (lStickLeft && !prevLStickLeft) { c.movePage(-1); moved = true }
+                    if (lStickRight && !prevLStickRight) { c.movePage(+1); moved = true }
+                    if (moved) syncChineseState()
+                }
+            }
             inJapanese && isConverting -> {
                 // 変換中: 上下で候補サイクル、左右でフォーカス文節切替
                 if (lStickDown && !prevLStickDown) cycleCandidate(+1)
                 if (lStickUp && !prevLStickUp) cycleCandidate(-1)
                 if (lStickLeft && !prevLStickLeft) focusPrevBunsetsu()
                 if (lStickRight && !prevLStickRight) focusNextBunsetsu()
+            }
+            inJapanese && rtNow && lsEdge -> {
+                // RT+LS: 範囲選択（←→ = 1 字・↑↓ = 1 行）。★editor-mock と同じ割り当て
+                // ★選択に入るときは未確定を確定する（範囲を 2 つ同時に持たない）
+                if (hiraganaBuffer.isNotEmpty()) {
+                    onFinalizeComposing?.invoke()
+                    resetComposingState()
+                }
+                rtUsedForSelection = true
+                if (lStickLeft && !prevLStickLeft) emitSelect(-1)
+                if (lStickRight && !prevLStickRight) emitSelect(1)
+                if (lStickUp && !prevLStickUp) emitSelectVertical(-1)
+                if (lStickDown && !prevLStickDown) emitSelectVertical(1)
             }
             inJapanese && hiraganaBuffer.isNotEmpty() -> {
                 // 未変換バッファあり: 下で変換開始、上は no-op、左右はバッファ確定してからカーソル移動
@@ -761,7 +957,10 @@ class GamepadInputManager {
                     if (lStickLeft && !prevLStickLeft) emitCursor(-1)
                     if (lStickRight && !prevLStickRight) emitCursor(1)
                     if (lStickUp && !prevLStickUp) emitCursorVertical(-1)
-                    if (lStickDown && !prevLStickDown) emitCursorVertical(1)
+                    if (lStickDown && !prevLStickDown) {
+                        // 日本語で選択があれば LS↓ = 再変換（editor-mock と同じ）。それ以外はカーソル下
+                        if (!(inJapanese && hasSelection && startReconversion())) emitCursorVertical(1)
+                    }
                 }
             }
         }
@@ -777,6 +976,8 @@ class GamepadInputManager {
                 lStickUp, lStickDown, lStickLeft, lStickRight,
                 now,
             )
+            GamepadInputMode.CHINESE, GamepadInputMode.ZHUYIN ->
+                handleChineseInput(gp, row, vowel, rtNow, rStickRight, now)
         }
 
         // --- LS クリック: 確定/改行（日本語変換中は確定）---
@@ -798,6 +999,7 @@ class GamepadInputManager {
                         releaseKoreanSmartJamo()
                         resetJamoState()
                     }
+                    isChineseMode && chineseComposing -> chineseCommitAll()
                 }
                 onCtrlEnter?.invoke()
                 ltConsumedByCtrlEnter = true
@@ -808,6 +1010,12 @@ class GamepadInputManager {
                 currentMode == GamepadInputMode.JAPANESE && hiraganaBuffer.isNotEmpty() -> {
                     // 変換未発動で LS が押された = ひらがなをそのまま確定
                     resetComposingState()
+                }
+                isChineseMode && chineseComposing -> {
+                    // 選んでいる候補で確定。文全体が決まったら入力欄へ、途中までなら残りを続ける
+                    val c = chineseComposer
+                    val text = c?.commitSelected()
+                    if (text != null) chineseFinish(text) else chineseUpdateComposing()
                 }
                 currentMode == GamepadInputMode.DEVANAGARI -> {
                     if (gp.rtValue > triggerPressThreshold) {
@@ -852,13 +1060,17 @@ class GamepadInputManager {
             when {
                 currentMode == GamepadInputMode.JAPANESE && isConverting -> {
                     // 変換中: 表示中の surface を全削除 + composing リセット
-                    emitInsert("", currentCandidateLength)
-                    resetComposingState()
+                    // ★再変換なら元の表記に戻す（消さない）
+                    restoreOrClear(currentCandidateLength)
                 }
                 currentMode == GamepadInputMode.JAPANESE && hiraganaBuffer.isNotEmpty() -> {
-                    // 未変換: テキストフィールド上の原かなも全削除
-                    emitInsert("", hiraganaBuffer.length)
-                    resetComposingState()
+                    // 未変換: テキストフィールド上の原かなも全削除（再変換から戻したよみなら元の表記に戻す）
+                    restoreOrClear(hiraganaBuffer.length)
+                }
+                isChineseMode && chineseComposing -> {
+                    // 打ちかけ（ピンイン・部分確定した字とも）を全部捨てる
+                    chineseComposer?.cancel()
+                    chineseFinish("")
                 }
             }
         }
@@ -1014,8 +1226,15 @@ class GamepadInputManager {
 
         // --- RT リリース: 「ん」（LT中でなく、未消費で、抑止期間外のみ）---
         if (rtNow && !prevRT) { rtUsed = false }
+        // ★★**RT と LT が両方押されていれば「使った」**（2026-11-19）。韓国語の
+        //   `if (rtNow && vowelNow) rtUsed = true` と同じ形 —— これが無いと、LT を握ったまま
+        //   RT を押したフレームで、上の LT+RT が立てた印を押下エッジのリセットが打ち消し、
+        //   LT を先に離して RT を後から離すと「っ」の後に「ん」が出る。
+        //   ★下の `nBlockUntil`（「っ」後 300ms）が隠していたので、RT を 300ms 超握ったときだけ
+        //   表に出た。ゴールデン（`golden/japanese.json`）で発見。**順序に依存しない**形にしてある
+        if (ltNow && rtNow) rtUsed = true
         if (!rtNow && prevRT) {
-            if (!rtUsed && !ltNow && now >= nBlockUntil) {
+            if (!rtUsed && !rtUsedForSelection && !ltNow && now >= nBlockUntil) {
                 val continuing = rtCycleLastTime != 0L && (now - rtCycleLastTime) < doubleTapWindow
                 val replaceCount = if (continuing) rtCycleChars[rtCycleIndex].length else 0
                 rtCycleIndex = if (continuing) (rtCycleIndex + 1) % rtCycleChars.size else 0
@@ -1024,6 +1243,7 @@ class GamepadInputManager {
                 rtCycleLastTime = now
             }
             rtUsed = false
+            rtUsedForSelection = false
         }
 
         // --- 右スティック→: 長音「ー」 ---
@@ -1234,8 +1454,55 @@ class GamepadInputManager {
         isConverting = false
     }
 
+    /// 打ちかけ（変換中の表記 / よみ）を消して終える。★再変換中なら**元の表記に戻す**
+    private fun restoreOrClear(shownLength: Int) {
+        val original = reconvertOriginal
+        if (original != null) {
+            emitInsert(original, shownLength)
+            onFinalizeComposing?.invoke()
+        } else {
+            emitInsert("", shownLength)
+        }
+        resetComposingState()
+    }
+
+    /// 選択している字を再変換する（editor-mock の `reconv.c` と同じ流れ）:
+    /// 表記 → Mozc の逆変換でよみ → **いつもの変換**に入れる。★打ちかけを出すと選択範囲が置き換わる
+    /// （InputConnection.setComposingText は、打ちかけが無いとき選択を消してそこに置く）。
+    /// 確定・文節の移動・候補・学習はいつもの道をそのまま通る。
+    /// 選択はあるが再変換しない（長すぎ・改行入り・変換器なし）ときも true（カーソルは動かさない）。
+    private fun startReconversion(): Boolean {
+        val surface = onGetSelectedText?.invoke()?.toString() ?: return false
+        if (surface.isEmpty()) return false
+        // ★改行をまたぐ・長すぎる選択は入らない（切って再変換すると別の文になる。editor-mock と同じ）
+        if (surface.length > RECONVERT_MAX || '\n' in surface) return true
+        val converter = japaneseConverter ?: return true
+        val scope = coroutineScope ?: return true
+        if (!converter.isReady || hiraganaBuffer.isNotEmpty() || isConverting) return true
+        scope.launch {
+            val yomi = withContext(Dispatchers.Default) { converter.reverseReading(surface) } ?: return@launch
+            val result = withContext(Dispatchers.Default) { converter.convertBunsetsu(yomi) } ?: return@launch
+            if (result.size == 0) return@launch
+            // 待っているあいだに打ち始めていたら入らない
+            if (hiraganaBuffer.isNotEmpty() || isConverting) return@launch
+            reconvertOriginal = surface
+            hiraganaBuffer = yomi
+            bunsetsuReadings = result.readings
+            bunsetsuCandidates = result.candidates
+            bunsetsuSelectedIndices = List(result.size) { 0 }
+            focusedBunsetsuIndex = 0
+            japaneseWindowStart = 0
+            val fullSurface = result.candidates.joinToString("") { it.first().surface }
+            emitInsert(fullSurface, 0)
+            currentCandidateLength = fullSurface.length
+            isConverting = true
+        }
+        return true
+    }
+
     /// composing 状態を完全リセット（バッファもクリア）
     private fun resetComposingState() {
+        reconvertOriginal = null
         hiraganaBuffer = ""
         isConverting = false
         bunsetsuReadings = emptyList()
@@ -1244,6 +1511,156 @@ class GamepadInputManager {
         focusedBunsetsuIndex = 0
         currentCandidateLength = 0
         japaneseWindowStart = 0
+    }
+
+    // MARK: - 中国語入力（2 打式双拼）
+
+    /// 1 打目 = 声母、2 打目 = 韵母（`Shuangpin` の表）。左手（十字キー + LB）で行、
+    /// 右手（X / Y / B / A）で列。RB = 行の数字・RT = 0（英語と同じ。打ちかけ中は無視）。
+    /// RS→ = 、（打ちかけは文全体で確定してから）。LT は使わない。
+    ///
+    /// 同時押しの扱いは日本語と同じ: フェイスボタンを押した瞬間に打ち、`chordWindow` 内に
+    /// 十字キー / LB が後から加わったら、同じ列・新しい行で**打ち直す**。
+    private fun handleChineseInput(
+        gp: GamepadSnapshot, row: Int, vowel: VowelButton?,
+        rtNow: Boolean, rStickRight: Boolean, now: Long,
+    ) {
+        val c = chineseComposer
+        val consonantCount = listOf(gp.dpadUp, gp.dpadDown, gp.dpadLeft, gp.dpadRight, gp.lb)
+            .count { it }
+
+        val col = vowel?.let { Shuangpin.column(it) }
+        if (c != null && col != null) {
+            val rowChanged = row != prevRow
+            val vowelChanged = vowel != prevVowel
+            val consonantReleased = rowChanged && consonantCount < prevConsonantCount
+            val dpadDirSwap = rowChanged && consonantCount > 0 && consonantCount == prevConsonantCount
+            when {
+                // 注音の声調待ち: フェイスボタンを新しく押したら声調（行は見ない。左から時計回りに
+                // X = 第一声・Y = 第二声・B = 第三声・A = 第四声。RB = 軽声は下）
+                c.expectingTone -> {
+                    if (prevVowel == null || vowelChanged) {
+                        chineseApply(c.strikeTone(col + 1), now)
+                    } else if (rowChanged && !consonantReleased && !dpadDirSwap &&
+                        now - chineseStrikeTime < chordWindow && c.canRefine) {
+                        // 韵母を打った直後に十字キー / LB が加わった = 韵母の打ち直し（声調待ちのまま）
+                        if (c.refineLastStrike(row, col)) chineseUpdateComposing()
+                        chineseStrikeTime = now
+                    }
+                }
+                prevVowel == null || vowelChanged || dpadDirSwap -> chineseStrike(c, row, col, now)
+                consonantReleased -> {}
+                rowChanged -> {
+                    if (now - chineseStrikeTime < chordWindow && c.canRefine) {
+                        if (c.refineLastStrike(row, col)) chineseUpdateComposing()
+                        chineseStrikeTime = now
+                    } else {
+                        // 窓の外、または直前の 1 打が空振りだった（例: 中立で Y = 空き → 後から ←）
+                        chineseStrike(c, row, col, now)
+                    }
+                }
+            }
+        }
+
+        // RB: 行の数字（英語と同じ）。打ちかけ中は無視。★注音の声調待ちでは軽声
+        if (vowel == VowelButton.A && prevVowel != VowelButton.A) {
+            when {
+                c != null && c.expectingTone -> chineseApply(c.strikeTone(5), now)
+                !chineseComposing -> ENGLISH_TABLE.getOrNull(row)?.getOrNull(0)?.let { emitInsert(it, 0) }
+            }
+        }
+        // RT: 0（英語と同じ）。打ちかけ中は無視
+        if (rtNow && !prevRT && !chineseComposing) {
+            emitInsert("0", 0)
+        }
+        // RS→: 顿号「、」
+        if (rStickRight && !prevRStickRight) {
+            if (chineseComposing) chineseCommitAll()
+            emitInsert("、", 0)
+        }
+
+        prevConsonantCount = consonantCount
+    }
+
+    private fun chineseStrike(c: ChineseComposer, row: Int, col: Int, now: Long) {
+        chineseApply(c.strike(row, col), now)
+    }
+
+    /// 打鍵の結果を入力欄へ反映する
+    private fun chineseApply(r: ChineseComposer.StrikeResult, now: Long) {
+        when (r) {
+            ChineseComposer.StrikeResult.Ignored -> return
+            is ChineseComposer.StrikeResult.Overflowed -> {
+                // 綴りの上限を超えた: それまでの文を確定してから、新しい打ちかけを出す
+                chineseFinishText(r.committed)
+                chineseUpdateComposing()
+            }
+            else -> chineseUpdateComposing()
+        }
+        chineseStrikeTime = now
+    }
+
+    /// 打ちかけの見た目を入力欄へ反映する（composer を動かしたあとに呼ぶ）
+    private fun chineseUpdateComposing() {
+        val c = chineseComposer ?: return
+        if (c.isComposing) {
+            // ★先に「打ちかけ中」にしてから字を送る（IME は送られた時点の状態で composing を選ぶ）
+            chineseComposing = true
+            val text = c.composingText
+            emitInsert(text, chineseComposingLen)
+            chineseComposingLen = text.length
+            syncChineseState()
+        } else {
+            chineseFinish("")
+        }
+    }
+
+    /// 打ちかけを確定の字に差し替えて終える（空文字なら打ちかけを消すだけ）
+    private fun chineseFinish(text: String) {
+        chineseFinishText(text)
+        syncChineseState()
+    }
+
+    private fun chineseFinishText(text: String) {
+        if (chineseComposing) {
+            emitInsert(text, chineseComposingLen)
+            onFinalizeComposing?.invoke()
+        } else if (text.isNotEmpty()) {
+            emitInsert(text, 0)
+        }
+        chineseComposingLen = 0
+        chineseComposing = false
+    }
+
+    /// 入力欄から離れたとき（IME の onFinishInput）。中国語の打ちかけは黙って捨てる
+    /// （送り先がもう無い。残すと次の入力欄で字数のずれた差し替えをしてしまう）
+    fun onInputFinished() {
+        simplifiedComposer?.cancel()
+        zhuyinComposer?.cancel()
+        chineseComposing = false
+        chineseComposingLen = 0
+        syncChineseState()
+    }
+
+    /// 打ちかけを文全体（候補 0）で確定する。打ちかけが無ければ何もしない
+    private fun chineseCommitAll() {
+        val c = chineseComposer ?: return
+        if (!chineseComposing && !c.isComposing) return
+        chineseFinish(c.commitAll())
+    }
+
+    /// `ChineseComposer` の状態を Compose が見張る写しへ移す
+    private fun syncChineseState() {
+        val c = chineseComposer
+        chineseExpectingFinal = c?.expectingFinal ?: false
+        chineseExpectingTone = c?.expectingTone ?: false
+        chinesePendingSyllable = c?.pendingSyllable
+        chinesePendingInitial = c?.pendingInitial
+        chineseVisibleCandidates = c?.visibleCandidates ?: emptyList()
+        chineseSelectedInWindow = c?.selectedIndexInWindow ?: 0
+        chinesePageCount = c?.pageCount ?: 0
+        chinesePageIndex = c?.pageIndex ?: 0
+        chineseFixedLen = c?.fixedLen ?: 0
     }
 
     // MARK: - 英語入力

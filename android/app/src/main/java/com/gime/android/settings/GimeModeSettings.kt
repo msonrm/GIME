@@ -65,6 +65,29 @@ class GimeModeSettings(context: Context) {
             .apply()
     }
 
+    /// 保存された設定の変化を見張る（別のインスタンスが書いた分も届く）。
+    ///
+    /// ★IME はアプリの画面とは別に生きているので、アプリで変えた設定はこれで受け取る。
+    ///   入力欄を開き直すまで待つ形にすると、試し打ちの欄にフォーカスがあるまま設定を
+    ///   変えたときに効かない。
+    /// ★SharedPreferences は listener を**弱参照**で持つので、返り値を呼び出し側で保持し、
+    ///   終わるときに [stopObserving] へ渡すこと。
+    fun observe(onChange: (List<GamepadInputMode>) -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_ENABLED) {
+                val modes = loadFromPrefs()
+                enabledModes = modes
+                onChange(modes)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     /// 保存済みリストを読み出す。未保存ならデフォルト（全モード）を返す。
     private fun loadFromPrefs(): List<GamepadInputMode> {
         val raw = prefs.getString(KEY_ENABLED, null)

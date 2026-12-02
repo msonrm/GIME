@@ -1,0 +1,37 @@
+# ピンイン<TAB>期待する 1 位の候補。pinyin_cli --golden で照合する（build-dict.sh が毎回回す）。
+# GIME の 2 打式は音節の境目を必ず知っているので、入力は ' で区切った形が本番に近い。
+#
+# --- 基本（AOSP の辞書のままで出ていたもの。退行の見張り） ---
+ni'hao	你好
+wo'men	我们
+zhi'dao	知道
+xi'an	西安
+xian	先
+jin'tian'tian'qi'hen'hao	今天天气很好
+wo'xiang'qu'bei'jing	我想去北京
+ta'men'zai'xue'xiao	他们在学校
+wo'men'yi'qi'qu'chi'fan'ba	我们一起去吃饭吧
+zhe'ge'wen'ti'hen'nan	这个问题很难
+shou'ji'hao'ma	手机号码
+dian'nao	电脑
+ren'gong'zhi'neng	人工智能
+# --- 多音字 ---
+yin'hang	银行
+chong'qing	重庆
+zhang'da	长大
+hang'ye	行业
+yin'yue	音乐
+# --- ü の綴り（★ü 単独は lv / nv、üe は lue / nue） ---
+nv'er	女儿
+lv'you	旅游
+lue'wei	略微
+nue'dai	虐待
+# --- HanLP から足した語（AOSP には無かった） ---
+wei'xin	微信
+peng'you'quan	朋友圈
+# --- 補足リスト（supplement.txt） ---
+dou'yin	抖音
+tang'ping	躺平
+dian'zan	点赞
+duan'shi'pin	短视频
+qu'kuai'lian	区块链

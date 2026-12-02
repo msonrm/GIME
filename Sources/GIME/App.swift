@@ -32,6 +32,10 @@ struct ContentView: View {
     @State private var cursorLocation: Int = 0
     @State private var selectionLength: Int = 0
     @State private var caretRect: CGRect = .zero
+    /// 中国語の候補の札の位置（部分確定していない所の頭の字の rect）。★中国語の打ちかけは marked text ではなく
+    ///   本文に直接入れているので caretRect が来ない。`TextRangeRectsProvider` で字の位置を引く
+    @State private var chineseAnchor: CGRect = .zero
+    @State private var rectsProvider = TextRangeRectsProvider()
 
     /// エディタ表示スタイル。compact 幅では小さめのフォント、regular では配信・動画撮影向けの大きめフォント（42pt）。
     private var editorStyle: EditorStyle {
@@ -75,6 +79,7 @@ struct ContentView: View {
                     onCaretRectChange: { rect in
                         caretRect = rect
                     },
+                    textRangeRectsProvider: rectsProvider,
                     hidesSoftwareKeyboard: true
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -97,6 +102,22 @@ struct ContentView: View {
                             pageCount: inputManager.candidatePageCount,
                             pageIndex: inputManager.candidatePageIndex,
                             anchor: caretRect,
+                            bounds: geo.size
+                        )
+                    } else if let gp = gamepadInput, gp.currentMode.isChinese, gp.chineseComposing,
+                              !gp.chineseVisibleCandidates.isEmpty {
+                        // 変換候補ポップアップ（拼音・注音）。候補 0 = 文全体
+                        CandidatePopup(
+                            additionalCandidates: [],
+                            isAdditionalCandidateSelected: false,
+                            selectedAdditionalCandidateIndex: 0,
+                            candidates: gp.chineseVisibleCandidates,
+                            selectedIndex: gp.chineseSelectedInWindow,
+                            font: .system(size: candidateFontSize),
+                            fontSize: candidateFontSize,
+                            pageCount: gp.chinesePageCount,
+                            pageIndex: gp.chinesePageIndex,
+                            anchor: chineseAnchor,
                             bounds: geo.size
                         )
                     }
@@ -134,8 +155,14 @@ struct ContentView: View {
         .onAppear {
             // 候補は固定ページで見せる（へちまと同じ。点列でページ位置を示す）
             inputManager.pagedCandidateWindow = true
-            // 50 件で打ち切る（へちまと同じ）。ページ数が 6 以下になり、点列が常に出る
-            inputManager.maxCandidateCount = 50
+            // 40 件で打ち切る（Android 版と同じ 5 件 × 8 ページ）。★点列は 8 ページまで（9 ページ以上は「3/10」の
+            //   数字になる）。1 ページを 5 件にしたとき 50 件のままにして、10 ページ = 数字に戻っていた
+            inputManager.maxCandidateCount = 40
+            // 1 ページ 5 件（Android 版・へちまと同じ。既定の 9 件はゲームパッドで送るには多い）
+            inputManager.candidateWindowSize = 5
+            // ★AzooKey の誤入力訂正を切る。フリック向けの「濁点の付け忘れ」読み替え（コ → ゴ）で、
+            //   濁点を RS↑ で明示的に打つ GIME では「こ」の 1 位が「ご」になっていた
+            inputManager.typoCorrectionEnabled = false
             let gp = GamepadInputManager(inputManager: inputManager)
             gp.onCursorMove = { offset in
                 let textLen = (text as NSString).length
@@ -210,6 +237,20 @@ struct ContentView: View {
         }
         .onChange(of: text) { _, newValue in
             UserDefaults.standard.set(newValue, forKey: SendTextIntent.editorTextKey)
+            // ★字の位置は UITextView に新しい本文が入ってから引く（同じ更新の中ではまだ古い本文のまま）
+            Task { @MainActor in updateChineseAnchor() }
+        }
+    }
+
+    /// 中国語の候補の札の位置を引き直す（部分確定していない所の頭の字）
+    private func updateChineseAnchor() {
+        guard let gp = gamepadInput, gp.chineseComposing else {
+            if chineseAnchor != .zero { chineseAnchor = .zero }
+            return
+        }
+        let location = max(0, cursorLocation - gp.chineseAnchorBack)
+        if let rect = rectsProvider.getRects(NSRange(location: location, length: 1)).first {
+            chineseAnchor = rect
         }
     }
 

@@ -21,3 +21,7 @@ keystore.properties
 # ビルド: labo の .github/workflows/mozc-android.yml
 app/src/main/jniLibs/
 app/src/main/assets/mozc.data
+
+# GIME 中国語（PinyinIME）の成果物。git には入れず、毎回ソースから焼く（Release も使わない）。
+# 作成: bash android/scripts/build-pinyin-native.sh（labo の pinyin-native/ を使う）
+app/src/main/assets/pinyin/

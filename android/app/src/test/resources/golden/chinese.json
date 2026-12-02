@@ -1,0 +1,129 @@
+{
+  "_comment": "GIME Android 中国語（2 打式双拼）のゴールデン。変換エンジンは FakePinyinEngine（小さな語彙の偽物）。表は engine/Shuangpin.kt / docs/gamepad-mapping.md",
+  "cases": [
+    {
+      "name": "n i h ao → ni'hao、LS で 你好",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "press": "dpadRight" }, { "press": "b" }, { "release": ["b", "dpadRight"] },
+        { "expect": { "text": "ni'h" } },
+        { "press": "dpadLeft" }, { "press": "b" }, { "release": ["b", "dpadLeft"] },
+        { "expect": { "text": "ni'hao" } },
+        { "tap": "l3" }
+      ],
+      "expect": { "text": "你好" }
+    },
+    {
+      "name": "RS← は 1 打ずつ戻す（韵母 → 声母）。打ちかけが無ければ字を消す",
+      "mode": "CHINESE",
+      "steps": [
+        { "tap": "rb" },
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "expect": { "text": "1ni" } },
+        { "tap": "rsLeft" },
+        { "expect": { "text": "1n" } },
+        { "tap": "rsLeft" },
+        { "expect": { "text": "1" } },
+        { "tap": "rsLeft" }
+      ],
+      "expect": { "text": "" }
+    },
+    {
+      "name": "RB = 行の数字・RT = 0（英語と同じ）",
+      "mode": "CHINESE",
+      "steps": [
+        { "tap": "rb" },
+        { "press": "dpadLeft" }, { "press": "rb" }, { "release": ["rb", "dpadLeft"] },
+        { "tap": "rt" }
+      ],
+      "expect": { "text": "120" }
+    },
+    {
+      "name": "打ちかけ中の RB は無視",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "tap": "rb" }
+      ],
+      "expect": { "text": "n" }
+    },
+    {
+      "name": "RS↓ は打ちかけを文全体で確定してから ，",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "press": "dpadRight" }, { "press": "b" }, { "release": ["b", "dpadRight"] },
+        { "press": "dpadLeft" }, { "press": "b" }, { "release": ["b", "dpadLeft"] },
+        { "tap": "rsDown" }
+      ],
+      "expect": { "text": "你好，" }
+    },
+    {
+      "name": "RS↓ を続けて押すと ， → 。 → ？ → ！",
+      "mode": "CHINESE",
+      "steps": [
+        { "tap": "rsDown" }, { "tap": "rsDown" }, { "tap": "rsDown" }
+      ],
+      "expect": { "text": "？" }
+    },
+    {
+      "name": "フェイスボタンが先・十字キーが後: 空き（中立の Y）を打ってから ↑ で t",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "y" }, { "press": "dpadUp" }, { "release": ["y", "dpadUp"] }
+      ],
+      "expect": { "text": "t" }
+    },
+    {
+      "name": "フェイスボタンが先・十字キーが後: 零声母（中立の X）を ← で b に打ち直す",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "x" }, { "press": "dpadLeft" }, { "release": ["x", "dpadLeft"] }
+      ],
+      "expect": { "text": "b" }
+    },
+    {
+      "name": "R3 で打ちかけを捨てる",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "tap": "r3" }
+      ],
+      "expect": { "text": "" }
+    },
+    {
+      "name": "部分確定: ta men で 她们（左スティック↓ で選ぶ）→ zai を打ち足して LS で全部",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "y" }, { "release": ["y", "dpadUp"] },
+        { "tap": "x" },
+        { "press": "dpadLeft" }, { "press": "b" }, { "release": ["b", "dpadLeft"] },
+        { "press": "dpadUp" }, { "press": "y" }, { "release": ["y", "dpadUp"] },
+        { "press": ["lb", "dpadLeft"] }, { "press": "x" }, { "release": ["x", "lb", "dpadLeft"] },
+        { "press": "dpadLeft" }, { "press": "x" }, { "release": ["x", "dpadLeft"] },
+        { "expect": { "text": "ta'men'zai" } },
+        { "tap": "lsDown" }, { "tap": "lsDown" },
+        { "tap": "l3" },
+        { "expect": { "text": "她们zai" } },
+        { "wait": 300 },
+        { "tap": "l3" }
+      ],
+      "expect": { "text": "她们在" }
+    },
+    {
+      "name": "Start で別のモードへ移ると打ちかけは文全体で確定",
+      "mode": "CHINESE",
+      "steps": [
+        { "press": "dpadUp" }, { "press": "b" }, { "release": ["b", "dpadUp"] },
+        { "press": "dpadRight" }, { "press": "x" }, { "release": ["x", "dpadRight"] },
+        { "tap": "start" }
+      ],
+      "expect": { "text": "你", "mode": "ZHUYIN" }
+    }
+  ]
+}

@@ -10,7 +10,11 @@ enum class GamepadInputMode {
     JAPANESE,
     ENGLISH,
     KOREAN,
-    DEVANAGARI;
+    DEVANAGARI,
+    /// 中国語（簡体）。2 打式双拼 → PinyinIME。★.so と辞書が無い環境では出さない（`PinyinNative.isAvailable`）
+    CHINESE,
+    /// 注音（繁體・台湾）。声母 → 韵母 → 声調の 3 打 → PinyinIME（小麥注音のデータの辞書）
+    ZHUYIN;
 
     val label: String
         get() = when (this) {
@@ -18,6 +22,17 @@ enum class GamepadInputMode {
             ENGLISH -> "EN"
             KOREAN -> "한국어"
             DEVANAGARI -> "देव"
+            CHINESE -> "拼音"
+            ZHUYIN -> "注音"
+        }
+
+    /// 設定画面の一覧に出す名前。★中国語の 2 つは**打ち方の名前**（拼音 / 注音）で札を揃え、
+    /// 出る字体は設定でだけ書き足す（「中文」と「注音」だと、片方だけが中文を名乗って 中文 = 簡体 に読める）
+    val settingsLabel: String
+        get() = when (this) {
+            CHINESE -> "拼音（简体）"
+            ZHUYIN -> "注音（繁體）"
+            else -> label
         }
 
     /// サイクル順（有効なモードのみ）

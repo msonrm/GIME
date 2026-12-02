@@ -1,8 +1,8 @@
 # GiME — Gamepad IME
 
-iPad / Android + ゲームパッドで日本語・英語・韓国語・中国語簡体字・中国語繁體字・**Devanagari** を入力できる実験的アプリ。
+iPad / Android + ゲームパッドで日本語・英語・韓国語・**Devanagari**・**中国語（簡体字・注音）**を入力できる実験的アプリ。
 
-iPad 版は [AzooKey](https://github.com/azooKey/AzooKeyKanaKanjiConverter) の IME エンジン、Android 版は [KazumaProject/JapaneseKeyboard](https://github.com/KazumaProject/JapaneseKeyboard) の変換エンジン（vendored）を利用。どちらもゲームパッド入力を直接受け取り、自前のパイプラインで日本語入力を実現する。
+日本語は iPad 版が [AzooKey](https://github.com/azooKey/AzooKeyKanaKanjiConverter)、Android 版が [Mozc](https://github.com/google/mozc)、中国語は両方とも [AOSP PinyinIME](https://android.googlesource.com/platform/packages/inputmethods/PinyinIME) を利用。どちらもゲームパッド入力を直接受け取り、自前のパイプラインで日本語入力を実現する。
 
 - **iPad 版**: `Sources/GIME/` / Swift Playgrounds or Xcode でビルド
 - **Android 版**: `android/` / Android Studio でビルド、または [Releases](https://github.com/msonrm/GIME/releases) から署名済み APK をダウンロード
@@ -12,7 +12,7 @@ iPad 版は [AzooKey](https://github.com/azooKey/AzooKeyKanaKanjiConverter) の 
 
 ## 特徴
 
-- **6モード対応**: 日本語（かな漢字変換）・英語（T9 ベース）・韓国語（2ボル式ハングル合成）・中国語簡体字（abbreviated pinyin）・中国語繁體字（abbreviated zhuyin）・**Devanagari**（varnamala 時計回り）
+- **6モード対応**: 日本語（かな漢字変換）・英語（T9 ベース）・韓国語（2ボル式ハングル合成）・**Devanagari**（varnamala 時計回り）・中国語簡体字（2 打式双拼）・注音（繁體・台湾。声調まで 3 打）
 - **フリック風ゲームパッド入力**: 左手（D-pad + LB）で子音行、右手（フェイスボタン + RB）で母音を同時押しで入力
 - **かな漢字変換**: KeyLogicKit の InputManager による辞書ベース変換
 - **ビジュアライザ**: モード別の動的レイヤー切替表示
@@ -35,7 +35,7 @@ open GIME
 
 ## 入力モード
 
-Start ボタンでモードをサイクルする（日本語 → 韓国語 → 英語 → 中国語簡体 → 中国語繁體 → Devanagari → 日本語）。
+Start ボタンでモードをサイクルする（日本語 → 英語 → 韓国語 → Devanagari → 拼音 → 注音 → 日本語。設定で有効化と並べ替えができる。拼音・注音は最初はオフ）。
 
 ### 日本語モード
 
@@ -59,13 +59,30 @@ T9 ベース。D-pad + LB で行選択、フェイスボタン + RB で列選択
 
 2ボル式ベース。子音（D-pad + LB）と母音（フェイスボタン）の同時押しで音節入力。받침は子音単独入力で追加。RT シフトで y系母音。
 
-### 中国語簡体モード
+### 拼音モード（中国語簡体）
 
-Abbreviated pinyin（简拼）。英語 T9 テーブルでピンインの頭文字を入力し、候補リストから選択。例: `nh` → 你好、`zd` → 知道。
+**2 打式双拼**: 1 打目で声母、2 打目で韵母を打ち、1 音節になる（全拼のすべての音節を打てる）。
+左手（D-pad + LB）で行、右手（X / Y / B / A）で列 —— 日本語モードと同じ形。打ったピンインを
+AOSP PinyinIME で漢字に変換し、文単位の候補から選ぶ（途中までの部分確定もできる）。例:
 
-### 中国語繁體モード
+- 你好 = ↑+B (n) → →+X (i) → →+B (h) → ←+B (ao) → L3
 
-Abbreviated zhuyin（注音首）。注音符号テーブル（ㄅㄆㄇㄈ配列）で注音の声母を入力し、候補リストから選択。例: ㄋㄏ → 女孩、ㄒㄒ → 學校。台湾語彙（軟體、資訊、計程車等）に最適化。
+声母表・韵母表と操作の全体は [`docs/gamepad-mapping.md`](docs/gamepad-mapping.md) の「中国語簡体モード」。
+変換エンジンと辞書のビルドは [`pinyin-native/README.md`](pinyin-native/README.md)。
+
+### 注音モード（繁體・台湾）
+
+簡体と同じ表を注音記号の札で使い、**声母 → 韵母 → 声調**の 3 打で 1 音節（声調は必須）。声調は
+フェイスボタンの左から時計回り（X = 第一声 / Y = ˊ / B = ˇ / A = ˋ）、軽声 ˙ は RB。
+辞書は [小麥注音（McBopomofo）](https://github.com/openvanilla/McBopomofo) のデータ（MIT）から組んだ繁體の辞書で、
+軟體・資訊・網路 など台湾の語彙が出る。PinyinIME は声調を持たないので、打った声調と合う候補を前に出す。
+
+- 你好 = ↑+B (ㄋ) → →+X (ㄧ) → B (ˇ) → →+B (ㄏ) → ←+B (ㄠ) → B (ˇ) → L3
+
+詳細は [`docs/gamepad-mapping.md`](docs/gamepad-mapping.md) の「注音（繁體・台湾）モード」。
+
+> 以前の简拼（頭文字だけ）・注音首モードは 2026-08 に外した（辞書のライセンスが CC BY-SA / LGPL だったため）。
+> 今の中国語モードはコピーレフトを含まない（PinyinIME と HanLP が Apache 2.0、読みのデータと小麥注音が MIT）。
 
 ### Devanagari モード（iOS / Android 両対応、Phase A9）
 
@@ -111,7 +128,8 @@ GCController
   → 日本語:     GamepadResolver → InputManager（かな漢字変換）
     英語:       T9 テーブル → 直接テキスト挿入
     韓国語:     KoreanComposer → 直接テキスト挿入
-    中国語簡体: T9 テーブル → PinyinEngine → 候補選択 → 直接テキスト挿入
+    拼音: 双拼の表 → ChineseComposer → PinyinIME → 候補選択
+    注音: 同じ表 + 声調 → ChineseComposer（声調で並べ替え）→ PinyinIME（繁體の辞書）→ 候補選択
 ```
 
 ## ファイル構成
@@ -122,7 +140,6 @@ GCController
 | `GamepadResolver.swift` | かな/英語/韓国語テーブル、アクション enum |
 | `GamepadInputManager.swift` | GCController → 入力パイプライン（4モード） |
 | `KoreanComposer.swift` | ハングル音節合成エンジン（2ボル式） |
-| `PinyinEngine.swift` | Abbreviated pinyin 辞書検索エンジン |
 | `GamepadVisualizerView.swift` | SwiftUI ビジュアライザ |
 
 詳細仕様は [SPEC.md](Sources/GIME/SPEC.md) を参照。

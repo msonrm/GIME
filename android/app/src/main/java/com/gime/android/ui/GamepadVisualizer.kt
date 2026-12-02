@@ -2,389 +2,117 @@ package com.gime.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gime.android.engine.JapaneseConverter
 import com.gime.android.input.GamepadInputManager
 
-/// GIME メイン画面（エディタ + ゲームパッドビジュアライザ）
-@OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
-@Composable
-fun GimeApp(
-    inputManager: GamepadInputManager,
-    converter: JapaneseConverter? = null,
-) {
-    val context = LocalContext.current
-    var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
-    var showDictionary by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+// IME（`ime/GimeInputView.kt`）が描くビジュアライザの部品: 候補 / composing・D-pad・
+// フェイスボタン・スティック・肩・段の見出し。
+//
+// ★アプリ単体の画面（エディタ + 独立したビジュアライザ）は 2026-11-19 に撤去した。
+//   ゲームパッドを受ける道が IME とアプリの 2 本あった（`GamepadInputManager` の実体・
+//   コールバックの配線・イベント処理がそれぞれ別）ので、IME の 1 本に畳んだ。
+//   アプリは設定 + 試し打ちの欄（`MainScreen.kt`）で、試し打ちも IME を通る。
 
-    if (showDictionary && converter != null) {
-        DictionaryScreen(
-            converter = converter,
-            onClose = { showDictionary = false },
-        )
-        return
-    }
-    if (showSettings) {
-        SettingsScreen(
-            inputManager = inputManager,
-            onClose = { showSettings = false },
-        )
-        return
-    }
-
-    // コールバックを設定
-    LaunchedEffect(Unit) {
-        inputManager.onDirectInsert = { text, replaceCount ->
-            val currentText = textFieldValue.text
-            val cursor = textFieldValue.selection.start
-            if (replaceCount > 0 && cursor >= replaceCount) {
-                // 直前の文字を置換
-                val before = currentText.substring(0, cursor - replaceCount)
-                val after = currentText.substring(cursor)
-                val newText = before + text + after
-                val newCursor = before.length + text.length
-                textFieldValue = TextFieldValue(newText, TextRange(newCursor))
-            } else {
-                // 追加挿入
-                val before = currentText.substring(0, cursor)
-                val after = currentText.substring(cursor)
-                val newText = before + text + after
-                val newCursor = cursor + text.length
-                textFieldValue = TextFieldValue(newText, TextRange(newCursor))
-            }
-        }
-
-        inputManager.onDeleteBackward = {
-            val currentText = textFieldValue.text
-            val cursor = textFieldValue.selection.start
-            if (cursor > 0) {
-                val before = currentText.substring(0, cursor - 1)
-                val after = currentText.substring(cursor)
-                textFieldValue = TextFieldValue(before + after, TextRange(cursor - 1))
-            }
-        }
-
-        inputManager.onCursorMove = { offset ->
-            val cursor = textFieldValue.selection.start
-            val newCursor = (cursor + offset).coerceIn(0, textFieldValue.text.length)
-            textFieldValue = textFieldValue.copy(selection = TextRange(newCursor))
-        }
-
-        inputManager.onCursorMoveVertical = { _ ->
-            // Phase 1 では上下カーソル未実装
-        }
-
-        inputManager.onGetLastCharacter = {
-            val cursor = textFieldValue.selection.start
-            if (cursor > 0) textFieldValue.text[cursor - 1] else null
-        }
-
-        inputManager.onConfirmOrNewline = {
-            val currentText = textFieldValue.text
-            val cursor = textFieldValue.selection.start
-            val before = currentText.substring(0, cursor)
-            val after = currentText.substring(cursor)
-            val newText = before + "\n" + after
-            textFieldValue = TextFieldValue(newText, TextRange(cursor + 1))
-        }
-
-        // ローカル TextField には Ctrl+Enter の意味がないので、お試し検証用に可視マーカー
-        // を挿入する。実用は IME (GimeInputMethodService) 経由を前提とする。
-        inputManager.onCtrlEnter = {
-            val currentText = textFieldValue.text
-            val cursor = textFieldValue.selection.start
-            val before = currentText.substring(0, cursor)
-            val after = currentText.substring(cursor)
-            val marker = "⌃↵"
-            val newText = before + marker + after
-            textFieldValue = TextFieldValue(newText, TextRange(cursor + marker.length))
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("GIME", style = MaterialTheme.typography.titleLarge)
-                        if (inputManager.isConnected) {
-                            Badge(
-                                text = inputManager.gamepadName ?: "Gamepad",
-                                color = MaterialTheme.colorScheme.tertiary,
-                                contentColor = MaterialTheme.colorScheme.onTertiary,
-                            )
-                        } else {
-                            Badge(
-                                text = "未接続",
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // アクションボタン群（横並び。画面幅に収まらない場合は折返し）
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                TextButton(onClick = {
-                    context.startActivity(
-                        android.content.Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }) { Text("IME設定") }
-                TextButton(onClick = {
-                    val imm = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
-                            as android.view.inputmethod.InputMethodManager
-                    imm.showInputMethodPicker()
-                }) { Text("IME切替") }
-                if (converter != null) {
-                    TextButton(onClick = { showDictionary = true }) { Text("辞書") }
-                }
-                TextButton(onClick = { showSettings = true }) { Text("設定") }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // テキストエディタ
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 180.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                    .padding(12.dp)
-            ) {
-                BasicTextField(
-                    value = textFieldValue,
-                    onValueChange = { textFieldValue = it },
-                    modifier = Modifier.fillMaxSize(),
-                    textStyle = TextStyle(
-                        fontSize = 18.sp,
-                        lineHeight = 28.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                )
-
-                if (textFieldValue.text.isEmpty()) {
-                    Text(
-                        text = "ゲームパッドで入力してください...",
-                        style = TextStyle(fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ゲームパッドビジュアライザ
-            GamepadVisualizer(
-                inputManager = inputManager,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-    }
-}
-
-// MARK: - ビジュアライザ
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-fun GamepadVisualizer(
-    inputManager: GamepadInputManager,
-    /// compact モードでは D-pad 配列情報を省き、composing / 候補行のみ表示する。
-    /// 省スペースモード。
-    compact: Boolean = false,
-) {
-    // compact モードでは外枠の背景とパディングを省いて省スペース化。
-    // 内部の composing/候補ブロックは個別に背景を持っているので見栄えは崩れない。
-    val outerModifier = if (compact) {
-        Modifier.fillMaxWidth()
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-            .padding(12.dp)
-    }
-    Column(modifier = outerModifier) {
-        // かな漢字変換エンジンのエラー（診断用。logcat 代替）
-        val jpError = inputManager.japaneseConverter?.lastError
-        if (jpError != null) {
-            Text(
-                text = "Conv ERR: $jpError",
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(6.dp))
-                    .padding(8.dp),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-
-        // 候補 / composing 表示は別コンポーザブルに切り出し、IME でも再利用する。
-        CandidateOverlay(
-            inputManager = inputManager,
-        )
-
-        // 未接続時のみ注意表示（接続中は何も表示しない）
-        if (!inputManager.isConnected) {
-            Text(
-                text = "コントローラーを接続してください",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-            )
-        }
-
-        // 日本語の変換中のみビジュアライザを隠す（候補に集中できるように）。
-        // 中国語は即時候補表示でも邪魔にならないよう常に表示する。
-        // compact モードでは D-pad を一切表示しない。
-        if (!compact && !inputManager.isConverting) {
-            DpadDisplay(inputManager = inputManager)
-        }
-    }
-}
-
-/// 候補 / composing プレビュー専用のコンポーザブル。
+/// 変換候補のポップアップ（フォーカス中の文節の 1 ページ分を縦に並べ、下に点列）。
 ///
-/// GamepadVisualizer の候補表示部分を切り出して、IME compact モードの
-/// 透過オーバーレイレイヤーからも再利用できるようにしたもの。外枠は持たず、
-/// 個々の候補カードだけが surfaceContainerHigh 背景を持つので、親側の
-/// 背景が透明でも自然に見える。
-///
-/// - 何も表示すべき状態が無ければ縦幅 0 で畳む（オーバーレイが消える）。
-/// - LS / RS の方向別役割はビジュアライザ本体（DpadDisplay）のスティック内部に
-///   描画されるので、ここではテキストヒントを出さない。
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/// ★へちまの候補窓と同じ形: 縦並び・番号・選択行を塗る・下に点列。置き場所は
+///   `ime/GimeInputView.kt`（選んでいる文節の真下 / 位置が取れなければバーの真上）。
+///   相手のアプリの上に浮くので、影と細い枠を付けた札にする。
+/// ★「未変換：」「変換中：」の行は 2026-11-19 に撤去した（打ちかけは相手の入力欄に出ている。
+///   「いまどの文節か」は入力欄の装飾 `GimeInputMethodService.styledComposing` と、この札の位置が示す）。
+/// - 札を出す条件・並べる候補は言語ごとに `GamepadInputManager.popup*` が決める
+///   （日本語 = 変換中で候補が 2 つ以上、中国語 = 打ちかけがあり候補が 1 つ以上）
 @Composable
 fun CandidateOverlay(
     inputManager: GamepadInputManager,
 ) {
-    val hasJapanese = inputManager.hiraganaBuffer.isNotEmpty() || inputManager.isConverting
-    if (!hasJapanese) return
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-
-        if (hasJapanese) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp))
-                    .padding(8.dp),
-            ) {
-                if (inputManager.isConverting && inputManager.bunsetsuReadings.isNotEmpty()) {
-                    // 「確定したらこうなる」プレビュー。文節ごとの現在選択中の surface
-                    // （漢字変換結果）を並べる。
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "変換中: ",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                        )
-                        Row {
-                            inputManager.bunsetsuReadings.forEachIndexed { i, r ->
-                                val isFocused = i == inputManager.focusedBunsetsuIndex
-                                val selectedIdx = inputManager.bunsetsuSelectedIndices.getOrNull(i) ?: 0
-                                val surface = inputManager.bunsetsuCandidates
-                                    .getOrNull(i)?.getOrNull(selectedIdx)?.surface ?: r
-                                if (i > 0) Text("|", color = MaterialTheme.colorScheme.outline, fontSize = 16.sp)
-                                Text(
-                                    text = surface,
-                                    color = if (isFocused) MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 16.sp,
-                                    modifier = if (isFocused) Modifier.background(
-                                        MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(3.dp)
-                                    ) else Modifier,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (inputManager.isConverting) "変換中: " else "未変換: ",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                        )
-                        Text(
-                            text = inputManager.hiraganaBuffer,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 16.sp,
-                        )
-                    }
-                }
-                if (inputManager.japaneseCandidates.size > 1) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        inputManager.visibleJapaneseCandidates.forEachIndexed { i, cand ->
-                            val isSelected = i == inputManager.japaneseSelectedIndexInWindow
-                            Text(
-                                text = "${i + 1}.${cand.surface}",
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurface,
-                                fontSize = 14.sp,
-                                modifier = if (isSelected) Modifier
-                                    .background(
-                                        MaterialTheme.colorScheme.primary,
-                                        RoundedCornerShape(6.dp),
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                                else Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
+    if (!inputManager.popupVisible) return
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surfaceContainer,
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, colors.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(IntrinsicSize.Max)
+                .widthIn(min = 120.dp, max = 280.dp)
+                .padding(vertical = 4.dp),
+        ) {
+            inputManager.popupCandidates.forEachIndexed { i, cand ->
+                val isSelected = i == inputManager.popupSelectedInWindow
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (isSelected) colors.primaryContainer else Color.Transparent)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "${inputManager.selectedJapaneseCandidateIndex + 1} / ${inputManager.japaneseCandidates.size}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 2.dp),
+                        text = "${i + 1}",
+                        color = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.width(18.dp),
+                    )
+                    Text(
+                        text = cand,
+                        color = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                        fontSize = 18.sp,
+                        maxLines = 1,
                     )
                 }
-                // LS/RS のヒントはビジュアライザのスティック内部に直接描画する
-                // ようになったので、ここのテキスト行は廃止。
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            // ページの位置は点列で（へちまの pageDots / iOS の CandidatePopup と同じ）
+            if (inputManager.popupPageCount >= 2) {
+                CandidatePageDots(
+                    pages = inputManager.popupPageCount,
+                    page = inputManager.popupPageIndex,
+                    modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/// 候補のページ位置の点列。★へちまの `pageDots` と同じ語彙: 全体のページ数と現在地を
+/// **数えずに**掴めるようにするためのもの。点が多すぎて数えられない領域（9 ページ以上）では
+/// 素直に `n/N` へ倒す。候補は 5 件 × 最大 40 件 = 8 ページなので、通常は常に点で出る。
+@Composable
+private fun CandidatePageDots(pages: Int, page: Int, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (pages > 8) {
+        Text("${page + 1}/$pages", color = muted, fontSize = 11.sp, modifier = modifier)
+        return
+    }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pages) { i ->
+            val on = i == page
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .then(
+                        if (on) Modifier.background(muted, androidx.compose.foundation.shape.CircleShape)
+                        else Modifier.border(
+                            1.dp, muted.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape,
+                        )
+                    ),
+            )
         }
     }
 }
@@ -398,6 +126,26 @@ private fun dpadDirectionForRow(row: Int): Int = when (row) {
     else -> 0  // neutral (center)
 }
 
+/// パネル（IME の地）の色。★ボタンの [keyColor] と組で使う
+@Composable
+internal fun panelColor(): Color = MaterialTheme.colorScheme.surfaceContainer
+
+/// ボタン（D-pad / フェイス / スティック / 肩）の地の色。
+///
+/// ★**Gboard の文字キーと同じ色**（Pixel 10 で Gboard を撮って画素で突き合わせた）:
+///   - 明るいテーマ: 地 = `surfaceContainer`、ボタン = `surfaceContainerLowest`（白）。Gboard も地 ≒ (238,238,236)・文字キー = 白
+///   - 暗いテーマ: 地 = `surfaceContainer` (24,26,25)、ボタン = `surfaceBright` (42,45,43)。Gboard の文字キーと同じ
+///     （コントラスト比 1.26）
+/// ★暗いテーマは当初 `surfaceContainerHighest` にして (36,38,37) = 比 1.15 しか無く、見分けにくかった
+///   （2026-11-21 の指摘）。★`surfaceVariant` は新しい Material 3 では古い役割名で、Android 14 以降の配色では
+///   `surfaceContainerHighest` と**同じ色**が割り当てられている —— 名前を替えても色は変わらなかった。
+///   地を `surfaceContainerLowest`（真っ黒）に下げると比 1.51 になるが、ナビゲーションバーの帯と境目が出るので採らず、
+///   Gboard に揃えた
+@Composable
+internal fun keyColor(): Color =
+    if (androidx.compose.foundation.isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceBright
+    else MaterialTheme.colorScheme.surfaceContainerLowest
+
 /// フォント本来の ascent/descent 余白を削除し、line height をフォントサイズと
 /// 一致させた「縦方向のズレが最小化された」テキストスタイル。
 /// ボタンのラベル文字列など、Box の Center に置いたときに上下対称に見えるように
@@ -410,6 +158,12 @@ internal fun tightTextStyle(
     fontSize = fontSize,
     color = color,
     lineHeight = fontSize,
+    // ★字面を箱の中心へ持ち上げる。行の箱はフォントの上端・下端の値で中央に揃うが、
+    //   日本語の字面はその中心より下にある —— 実測（Pixel 10・16sp の「あ」）で字面の下端が
+    //   箱の下端にほぼ接し、上には 6px 空いていた（札の中で上 20px / 下 14px）。
+    //   字の大きさに比例させるので、どの大きさでも同じ割合で直る。
+    //   ★0.06 では見出しが上 18 / 下 16、肩・D-pad も 1〜2px 下寄りのままだった → 0.09
+    baselineShift = androidx.compose.ui.text.style.BaselineShift(0.09f),
     platformStyle = PlatformTextStyle(includeFontPadding = false),
     lineHeightStyle = LineHeightStyle(
         alignment = LineHeightStyle.Alignment.Center,
@@ -437,6 +191,9 @@ internal fun tightTextStyle(
 @Composable
 fun DpadDisplay(
     inputManager: GamepadInputManager,
+    /// 十字キーと左スティックを入れ替えているか。★入れ替えたら絵の並びも入れ替えて、
+    /// 子音の行を選ぶ部品（十字の絵）を一番左 = 左スティックの位置に置く
+    swapDpadAndLeftStick: Boolean = false,
 ) {
     val mode = inputManager.currentMode
     val activeRow = inputManager.activeRow
@@ -453,20 +210,22 @@ fun DpadDisplay(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // 上段: トリガー & ショルダー
-        // 左 [LT][LB]、右 [RB][RT] と外→内の順で実機の物理配置に合わせる。
+        // 上段: ショルダー & トリガー
+        // 左 [LB][LT]、右 [RT][RB]。★トリガーを内側に置く（iOS / Higgins / zenmai と同じ）。
+        //   実機ではショルダーの下にトリガーがあり、2 次元に潰すときは「中央に近いほど
+        //   押しやすい」に合わせた方が指の感覚と揃う。
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ShoulderChip(label = ltLabel(mode, inputManager), pressed = inputManager.btnLT)
                 ShoulderChip(label = lbLabel(mode, isLB, inputManager), pressed = inputManager.btnLB)
+                ShoulderChip(label = ltLabel(mode, inputManager), pressed = inputManager.btnLT)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ShoulderChip(label = rbLabel(mode, activeRowFaceChars, inputManager), pressed = inputManager.btnRB)
                 ShoulderChip(label = rtLabel(mode, inputManager), pressed = inputManager.btnRT)
+                ShoulderChip(label = rbLabel(mode, activeRowFaceChars, inputManager), pressed = inputManager.btnRB)
             }
         }
 
@@ -478,9 +237,14 @@ fun DpadDisplay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StickIndicator(role = StickRole.LEFT, mode = mode, inputManager = inputManager)
-            DpadCluster3x3(mode = mode, isLB = isLB, dir = dir, englishShift = englishShift, inputManager = inputManager)
-            FaceButtons3x3(faceChars = activeRowFaceChars, inputManager = inputManager)
+            if (swapDpadAndLeftStick) {
+                DpadCluster3x3(mode = mode, isLB = isLB, dir = dir, englishShift = englishShift, inputManager = inputManager)
+                StickIndicator(role = StickRole.LEFT, mode = mode, inputManager = inputManager)
+            } else {
+                StickIndicator(role = StickRole.LEFT, mode = mode, inputManager = inputManager)
+                DpadCluster3x3(mode = mode, isLB = isLB, dir = dir, englishShift = englishShift, inputManager = inputManager)
+            }
+            FaceButtons3x3(faceChars = activeRowFaceChars, inputManager = inputManager, dimmed = faceDimmed(inputManager))
             StickIndicator(role = StickRole.RIGHT, mode = mode, inputManager = inputManager)
         }
     }
@@ -499,9 +263,8 @@ private fun DpadCluster3x3(
     englishShift: Boolean,
     inputManager: GamepadInputManager,
 ) {
-    // スティックの 3x3 グリッドと並べたとき IME の利用幅 (~336dp) に収まるよう
-    // 40dp に縮める。文字サイズは 10sp で統一しているので可読性は維持できる。
-    val cellSize = 40.dp
+    // ★D-pad とフェイスボタンは同じ大きさ（BUTTON_CELL）・同じ字の大きさ（BUTTON_FONT）。
+    val cellSize = BUTTON_CELL
     val offset = if (isLB) 5 else 0
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         ClusterCell(mode, 2 + offset, dir == 2, englishShift, inputManager, cellSize)
@@ -514,8 +277,22 @@ private fun DpadCluster3x3(
     }
 }
 
-/// 1 つの D-pad セル。Japanese/English/Chinese は内部 5 文字を十字配置で表示し、
-/// Korean / Devanagari は単一文字を中央に表示する（chars 配列の長さで判定）。
+/// D-pad / フェイスボタンの 1 マスの大きさ。★2 つを揃える（iOS と同じく「同じ種類の
+/// ボタン」に見えるように）。スティック 68dp ×2 と並べて 344dp = Pixel 10 の縦（約 388dp）に収まる。
+/// ★36dp だとスティックの字を大きくする余地が無かった（実機の指摘で 1 段階縮めた）
+private val BUTTON_CELL = 32.dp
+
+/// D-pad / フェイスボタン / ショルダーの字の大きさ（1 マスに 1 語のとき）。★3 つを揃える
+private val BUTTON_FONT = 13.sp
+
+/// スティックの外径・方向セル・字。★字は 9sp では実機で読めなかった（iOS も同じ指摘で
+/// 1.5 倍にした）。ラベルはすべて 1 字なので、セル 20dp に 12sp で収まる
+private val STICK_OUTER = 68.dp
+private val STICK_CELL = 20.dp
+private val STICK_FONT = 12.sp
+
+/// 1 つの D-pad セル。英語は 4 文字を十字配置（フェイスボタンの向きと対応）で表示し、
+/// 日本語 / 韓国語 / Devanagari は 1 語を中央に表示する。
 @Composable
 private fun ClusterCell(
     mode: com.gime.android.engine.GamepadInputMode,
@@ -527,13 +304,14 @@ private fun ClusterCell(
 ) {
     val chars = getCellChars(mode, row, englishShift, inputManager)
     val bg = if (isActive) MaterialTheme.colorScheme.primaryContainer
-             else MaterialTheme.colorScheme.surfaceContainerHigh
+             else keyColor()
     val fg = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer
              else MaterialTheme.colorScheme.onSurfaceVariant
-    val isSingle = mode == com.gime.android.engine.GamepadInputMode.KOREAN ||
-                   mode == com.gime.android.engine.GamepadInputMode.DEVANAGARI
+    // ★中国語・注音の声母待ちは英語と同じ十字（行の声母 4 つを X 左・Y 上・B 右・A 下に）。
+    //   韵母は ang / iong / ㄧㄢ のように長く 32dp に収まらないので、行の頭の 1 つだけ（日本語の「か行」と同じ作り）
+    val isSingle = mode != com.gime.android.engine.GamepadInputMode.ENGLISH && chars.size <= 1
     val tightStyle = tightTextStyle(fontSize = 10.sp, color = fg)
-    val bigTightStyle = tightTextStyle(fontSize = 18.sp, color = fg)
+    val bigTightStyle = tightTextStyle(fontSize = BUTTON_FONT, color = fg)
     Box(
         modifier = Modifier
             .size(size)
@@ -542,11 +320,14 @@ private fun ClusterCell(
     ) {
         if (isSingle) {
             if (chars.isNotEmpty() && chars[0].isNotEmpty()) {
-                Text(chars[0], style = bigTightStyle)
+                val style = if (mode == com.gime.android.engine.GamepadInputMode.CHINESE || mode == com.gime.android.engine.GamepadInputMode.ZHUYIN)
+                    tightTextStyle(fontSize = labelFontSize(chars[0]), color = fg) else bigTightStyle
+                Text(chars[0], style = style)
             }
             return@Box
         }
-        // 5 文字を十字配置（中央=row[0]、上=row[2]、下=row[4]、左=row[1]、右=row[3]）。
+        // 英語: 4 文字を十字配置（上=row[2]、下=row[4]、左=row[1]、右=row[3]）。
+        // 中央（row[0] = RB の数字）は getCellChars が空にしてある（iOS と同じ）。
         // 上下は align(TopCenter/BottomCenter) でセル端に張り付け、
         // padding=0 で物理的に中央セルから離す。
         if (chars.size > 2 && chars[2].isNotEmpty()) {
@@ -569,8 +350,9 @@ private fun ClusterCell(
     }
 }
 
-/// 1 セル内に表示する文字列を返す。
-/// - Japanese / English / Chinese: 5 文字を十字配置（[center, left, up, right, down]）
+/// D-pad の 1 セル内に表示する文字列を返す。
+/// - Japanese: 行の名前 1 語（[か行]）。★iOS と同じ。かなはフェイスボタン側に出る
+/// - English: 4 文字の十字配置（[空, left, up, right, down]）。中央の数字は出さない（iOS と同じ）
 /// - Korean / Devanagari: 単一文字（[char]）
 /// - 該当行が無いときは空配列
 private fun getCellChars(
@@ -581,10 +363,10 @@ private fun getCellChars(
 ): Array<String> {
     return when (mode) {
         com.gime.android.engine.GamepadInputMode.JAPANESE ->
-            com.gime.android.engine.KANA_TABLE.getOrNull(row) ?: emptyArray()
+            arrayOf(com.gime.android.engine.ROW_NAMES.getOrElse(row) { "" })
         com.gime.android.engine.GamepadInputMode.ENGLISH -> {
-            val r = com.gime.android.engine.ENGLISH_TABLE.getOrNull(row) ?: return emptyArray()
-            if (englishShift) r.map { it.uppercase() }.toTypedArray() else r
+            val r = englishRow(row, englishShift) ?: return emptyArray()
+            arrayOf("") + r.drop(1)
         }
         com.gime.android.engine.GamepadInputMode.KOREAN -> {
             val labels = if (row < 5) com.gime.android.engine.KOREAN_DPAD_LABELS_BASE
@@ -615,7 +397,51 @@ private fun getCellChars(
             // all は [center, left, up, right, down] 順。row index 1..4 が 4 方向に対応。
             arrayOf(all.getOrElse(idx) { "" })
         }
+        com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN -> chineseRowLabels(row, inputManager)
     }
+}
+
+/// 中国語・注音の D-pad の札。
+/// - 声母待ち = その行の声母を英語と同じ十字に（[中央, X 左, Y 上, B 右, A 下]。打てない欄は空）。
+///   声母が 1 つだけの行（ゼロ）は中央に 1 つ
+/// - 韵母待ち = その行の頭の韵母 1 つ（a / ai / an / i / iu / ing / u / ui / ü / ∅）
+/// - 声調待ち = 無し（行は使わない）
+private fun chineseRowLabels(row: Int, m: GamepadInputManager): Array<String> {
+    val zhuyin = m.currentMode == com.gime.android.engine.GamepadInputMode.ZHUYIN
+    if (m.chineseExpectingTone) return arrayOf("")
+    if (m.chineseExpectingFinal) {
+        return arrayOf(com.gime.android.engine.Shuangpin.FINALS.getOrNull(row)?.firstOrNull()
+            ?.let { finalCellLabel(it, zhuyin) } ?: "")
+    }
+    val cols = (0 until 4).map { col -> initialAtFor(row, col, zhuyin)?.let { initialCellLabel(it, zhuyin) } ?: "" }
+    val present = cols.filter { it.isNotEmpty() }
+    if (present.isEmpty()) return arrayOf("")
+    if (present.size == 1) return arrayOf(present[0])
+    return arrayOf("") + cols
+}
+
+private fun initialAtFor(row: Int, col: Int, zhuyin: Boolean): String? =
+    if (zhuyin) com.gime.android.engine.Shuangpin.initialAtZhuyin(row, col)
+    else com.gime.android.engine.Shuangpin.initialAt(row, col)
+
+/// 声母の札（注音なら ㄅ…、ピンインなら b…。零声母は ∅）
+private fun initialCellLabel(initial: String, zhuyin: Boolean): String {
+    val shuangpin = com.gime.android.engine.Shuangpin
+    return if (zhuyin) shuangpin.ZHUYIN_INITIALS[initial] ?: shuangpin.initialLabel(initial)
+    else shuangpin.initialLabel(initial)
+}
+
+/// 韵母の札（注音なら ㄧㄢ…、ピンインなら ian…。空韵は ∅）
+private fun finalCellLabel(final: String, zhuyin: Boolean): String {
+    val shuangpin = com.gime.android.engine.Shuangpin
+    return if (zhuyin) shuangpin.ZHUYIN_FINALS[final] ?: final else shuangpin.finalLabel(final)
+}
+
+/// 札の字数に合わせた字の大きさ（中国語の韵母 `iang` などを 32dp の円に収める）
+private fun labelFontSize(label: String): androidx.compose.ui.unit.TextUnit = when {
+    label.length <= 2 -> BUTTON_FONT
+    label.length == 3 -> 11.sp
+    else -> 9.sp
 }
 
 /// 現在アクティブな D-pad 方向でフェイスボタン (X/Y/A/B/RB) を押すと出る文字。
@@ -637,8 +463,50 @@ private fun getFaceChars(
             val downChar = if (inputManager.btnLT) "ऋ" else "उ"
             arrayOf("", "ए", "अ", "इ", downChar)
         }
-        else -> getCellChars(mode, activeRow, englishShift, inputManager)
+        // [RB, X, Y, B, A]。★D-pad の表示（getCellChars）とは別物 —— RB ラベルが [0] を使う
+        com.gime.android.engine.GamepadInputMode.JAPANESE ->
+            com.gime.android.engine.KANA_TABLE.getOrNull(activeRow) ?: emptyArray()
+        com.gime.android.engine.GamepadInputMode.ENGLISH ->
+            englishRow(activeRow, englishShift) ?: emptyArray()
+        // [RB = 行の数字, X, Y, B, A]。声母待ち = 声母表、韵母待ち = 韵母表、
+        // 声調待ち（注音）= [軽声, 第一声, 第二声, 第三声, 第四声]（左から時計回り）
+        com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN -> {
+            val shuangpin = com.gime.android.engine.Shuangpin
+            val zhuyin = mode == com.gime.android.engine.GamepadInputMode.ZHUYIN
+            if (inputManager.chineseExpectingTone) {
+                arrayOf(shuangpin.toneLabel(5)) + (1..4).map { shuangpin.toneLabel(it) }
+            } else {
+                val digit = com.gime.android.engine.ENGLISH_TABLE.getOrNull(activeRow)?.getOrNull(0) ?: ""
+                val cells = (0 until 4).map { col ->
+                    if (inputManager.chineseExpectingFinal) {
+                        shuangpin.finalAt(activeRow, col)?.let { finalCellLabel(it, zhuyin) } ?: ""
+                    } else {
+                        initialAtFor(activeRow, col, zhuyin)?.let { initialCellLabel(it, zhuyin) } ?: ""
+                    }
+                }
+                arrayOf(digit) + cells
+            }
+        }
     }
+}
+
+/// 押しても何も出ないフェイスボタン（[X, Y, B, A]）。中国語の韵母待ちで、打ちかけの声母と
+/// 組めない韵母を薄くする（j の後の a・b の後の ü など）。ほかのモードは null
+private fun faceDimmed(m: GamepadInputManager): BooleanArray? {
+    if (!m.isChineseMode || !m.chineseExpectingFinal) return null
+    val pending = m.chinesePendingInitial ?: return null
+    val shuangpin = com.gime.android.engine.Shuangpin
+    val zhuyin = m.currentMode == com.gime.android.engine.GamepadInputMode.ZHUYIN
+    return BooleanArray(4) { col ->
+        val final = shuangpin.finalAt(m.activeRow, col)
+        final == null || (if (zhuyin) shuangpin.spellZhuyin(pending, final) else shuangpin.spell(pending, final)) == null
+    }
+}
+
+/// 英語 T9 の 1 行（[数字, X, Y, B, A]）。シフト中は大文字にする
+private fun englishRow(row: Int, englishShift: Boolean): Array<String>? {
+    val r = com.gime.android.engine.ENGLISH_TABLE.getOrNull(row) ?: return null
+    return if (englishShift) r.map { it.uppercase() }.toTypedArray() else r
 }
 
 /// フェイスボタン 4 方向（中央なし）。Y=上、X=左、B=右、A=下。
@@ -647,17 +515,20 @@ private fun getFaceChars(
 private fun FaceButtons3x3(
     faceChars: Array<String>,
     inputManager: GamepadInputManager,
+    /// [X, Y, B, A] のうち薄くするもの（押しても何も出ない）。null なら全部ふつう
+    dimmed: BooleanArray? = null,
 ) {
     val chars = if (faceChars.size >= 5) faceChars else arrayOf("", "", "", "", "")
-    val cellSize = 32.dp
+    val cellSize = BUTTON_CELL
+    fun dim(col: Int) = dimmed?.getOrNull(col) == true
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FaceButton(chars[2], inputManager.btnY, size = cellSize)
+        FaceButton(chars[2], inputManager.btnY, size = cellSize, dimmed = dim(1))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FaceButton(chars[1], inputManager.btnX, size = cellSize)
+            FaceButton(chars[1], inputManager.btnX, size = cellSize, dimmed = dim(0))
             Spacer(modifier = Modifier.size(cellSize))
-            FaceButton(chars[3], inputManager.btnB, size = cellSize)
+            FaceButton(chars[3], inputManager.btnB, size = cellSize, dimmed = dim(2))
         }
-        FaceButton(chars[4], inputManager.btnA, size = cellSize)
+        FaceButton(chars[4], inputManager.btnA, size = cellSize, dimmed = dim(3))
     }
 }
 
@@ -679,8 +550,8 @@ private fun StickIndicator(
     mode: com.gime.android.engine.GamepadInputMode,
     inputManager: GamepadInputManager,
 ) {
-    val outerSize = 60.dp
-    val cellSize = 18.dp
+    val outerSize = STICK_OUTER
+    val cellSize = STICK_CELL
     val pressed = if (role == StickRole.LEFT) inputManager.btnLS else inputManager.btnRS
     // Devanagari の非 varga モード中は LS 方向に意味がないため、物理 dir も
     // latch 表示も抑止する（方向セルが無意味にハイライトされるのを防ぐ）。
@@ -717,7 +588,7 @@ private fun StickIndicator(
         modifier = Modifier
             .size(outerSize)
             .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
+                keyColor(),
                 androidx.compose.foundation.shape.CircleShape,
             ),
         contentAlignment = Alignment.Center,
@@ -791,7 +662,7 @@ private fun StickCell(
         contentAlignment = Alignment.Center,
     ) {
         if (label.isNotEmpty()) {
-            Text(label, style = tightTextStyle(fontSize = 9.sp, color = fg), maxLines = 1)
+            Text(label, style = tightTextStyle(fontSize = STICK_FONT, color = fg), maxLines = 1)
         }
     }
 }
@@ -846,8 +717,10 @@ private fun lsDirectionLabel(
         }
     }
 
-    // 日本語 / 変換中: 全方向が特殊アクション → 太い矢印
-    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.isConverting) {
+    // 日本語 / 変換中・中国語 / 打ちかけ中: 全方向が特殊アクション → 太い矢印
+    // （中国語は ↑↓ = 候補、←→ = ページ）
+    if ((mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.isConverting) ||
+        ((mode == com.gime.android.engine.GamepadInputMode.CHINESE || mode == com.gime.android.engine.GamepadInputMode.ZHUYIN) && m.chineseComposing)) {
         return when (dir) {
             GamepadInputManager.StickDirection.UP -> "⇧"
             GamepadInputManager.StickDirection.DOWN -> "⇩"
@@ -855,6 +728,21 @@ private fun lsDirectionLabel(
             GamepadInputManager.StickDirection.RIGHT -> "⇨"
             else -> ""
         }
+    }
+    // 日本語 / RT を押している: 範囲選択（点線の矢印 = 選択の端を動かす）
+    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.btnRT) {
+        return when (dir) {
+            GamepadInputManager.StickDirection.UP -> "⇡"
+            GamepadInputManager.StickDirection.DOWN -> "⇣"
+            GamepadInputManager.StickDirection.LEFT -> "⇠"
+            GamepadInputManager.StickDirection.RIGHT -> "⇢"
+            else -> ""
+        }
+    }
+    // 日本語 / 選択あり: ↓ だけ特殊（再変換）、他はカーソル（押した向きの端に畳む）
+    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.hasSelection &&
+        m.hiraganaBuffer.isEmpty()) {
+        return if (dir == GamepadInputManager.StickDirection.DOWN) "⇩" else cursorArrowLabel(dir)
     }
     // 日本語 / 未変換バッファあり: ↓ だけ特殊（変換）、他はカーソル
     if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.hiraganaBuffer.isNotEmpty()) {
@@ -919,6 +807,13 @@ private fun rsDirectionLabel(
         GamepadInputManager.StickDirection.RIGHT -> "ा"
         GamepadInputManager.StickDirection.NEUTRAL -> ""
     }
+    // ↓ = ，→。→？→！ / → = 、 / ↑ は使わない
+    com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN -> when (dir) {
+        GamepadInputManager.StickDirection.DOWN -> "，"
+        GamepadInputManager.StickDirection.LEFT -> "⌫"
+        GamepadInputManager.StickDirection.RIGHT -> "、"
+        else -> ""
+    }
 }
 
 /// スティック中央セルのラベル（クリック時の動作）。
@@ -946,6 +841,8 @@ private fun stickCenterLabel(
         }
         com.gime.android.engine.GamepadInputMode.JAPANESE ->
             if (m.isConverting || m.hiraganaBuffer.isNotEmpty()) "✓" else "↵"
+        com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN ->
+            if (m.chineseComposing) "✓" else "↵"
         else -> "↵"
     }
     StickRole.RIGHT -> "✕"  // 取消
@@ -975,6 +872,7 @@ private fun ltLabel(
         // LT+RT = visarga / LT+RS↑ = candra）。非 varga 層の選択には関与しない。
         // ★単押しでは何も出ないので、出る字ではなく**役割**をラベルにする（Higgins と同じ）。
         "Shift"
+    com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN -> ""  // 使わない
 }
 
 /// LB ラベル: 押下中は ●、そうでなければ別レイヤーの手がかりを表示
@@ -993,6 +891,12 @@ private fun lbLabel(
             val varga = com.gime.android.engine.resolveDevaVarga(m.devaLsDir)
             com.gime.android.engine.DEVA_VARGA_CONSONANTS[varga.index][4].toString()
         }
+        com.gime.android.engine.GamepadInputMode.CHINESE -> if (m.chineseExpectingFinal) "ing〜" else "zh〜"
+        com.gime.android.engine.GamepadInputMode.ZHUYIN -> when {
+            m.chineseExpectingTone -> ""
+            m.chineseExpectingFinal -> "ㄧㄥ〜"
+            else -> "ㄓ〜"
+        }
     }
 }
 
@@ -1006,6 +910,7 @@ private fun rtLabel(
     com.gime.android.engine.GamepadInputMode.KOREAN -> "ㅑㅕ"
     com.gime.android.engine.GamepadInputMode.DEVANAGARI ->
         if (m.btnLT) "ः" else "्⇆"  // halant / LS+RT でカーソル / LT併用で visarga
+    com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN -> "0"
 }
 
 /// RB ラベル: Devanagari は LT 無しで ओ / LT 併用で nukta ़。他モードは activeRow 流用
@@ -1025,20 +930,24 @@ private fun FaceButton(
     label: String,
     pressed: Boolean,
     size: androidx.compose.ui.unit.Dp = 30.dp,
+    dimmed: Boolean = false,
 ) {
-    val fg = if (pressed) MaterialTheme.colorScheme.onPrimary
-             else MaterialTheme.colorScheme.onSurface
+    val fg = when {
+        pressed -> MaterialTheme.colorScheme.onPrimary
+        dimmed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Box(
         modifier = Modifier
             .size(size)
             .background(
                 if (pressed) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                else keyColor(),
                 androidx.compose.foundation.shape.CircleShape,
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, style = tightTextStyle(fontSize = 12.sp, color = fg))
+        Text(text = label, style = tightTextStyle(fontSize = labelFontSize(label), color = fg))
     }
 }
 
@@ -1049,53 +958,116 @@ private fun FaceButton(
 @Composable
 private fun ShoulderChip(label: String, pressed: Boolean) {
     val bg = if (pressed) MaterialTheme.colorScheme.primary
-             else MaterialTheme.colorScheme.surfaceContainerHigh
+             else keyColor()
     val fg = if (pressed) MaterialTheme.colorScheme.onPrimary
              else MaterialTheme.colorScheme.onSurface
+    // ★高さは D-pad / フェイスボタンの 1 マスに近づける（22dp では別の種類の部品に見えた）
     Box(
         modifier = Modifier
-            .widthIn(min = 44.dp)
-            .height(22.dp)
+            .widthIn(min = 48.dp)
+            .height(30.dp)
             .background(bg, RoundedCornerShape(8.dp))
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, style = tightTextStyle(fontSize = 11.sp, color = fg))
+        Text(text = label, style = tightTextStyle(fontSize = BUTTON_FONT, color = fg))
     }
 }
 
-/// 日本語モード用: D-pad 1 セル内にかな 5 つをフェイスボタン配置で表示
-///   中央: KANA_TABLE[row][0] (A=あ段)
-///   上:   KANA_TABLE[row][2] (Y=う段)
-///   左:   KANA_TABLE[row][1] (X=い段)
-///   右:   KANA_TABLE[row][3] (B=え段)
-///   下:   KANA_TABLE[row][4] (A=お段)
-/// （実装は ClusterCell に統合済み）
+// MARK: - 段の見出し
 
-@Composable
-fun DpadLabel(text: String, isActive: Boolean) {
-    Text(
-        text = text,
-        color = if (isActive) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 13.sp,
-        modifier = Modifier.padding(2.dp),
-    )
+/// いま左手で選んでいる段の見出し。★iOS の `rowIndicator` と同じ（Higgins / zenmai の
+/// 「右下の箱」に相当）。IME を畳むと D-pad の表示が消えるので、これが唯一の手がかりになる。
+/// - 日本語: あ段の字（あ か さ た な は ま や ら わ）
+/// - 英語: その行のフェイスボタンの字（abc / pqrs / @#-_）。シフト中は大文字
+/// - 韓国語: その行の子音（ㅇ ㄱ ㄴ …）
+/// - Devanagari: 現 LS latch の組の頭の字（क च ट त प）
+internal fun rowIndicatorText(m: GamepadInputManager): String {
+    val row = m.activeRow
+    return when (m.currentMode) {
+        com.gime.android.engine.GamepadInputMode.JAPANESE ->
+            com.gime.android.engine.KANA_TABLE.getOrNull(row)?.firstOrNull() ?: ""
+        com.gime.android.engine.GamepadInputMode.ENGLISH -> {
+            val chars = com.gime.android.engine.ENGLISH_TABLE.getOrNull(row)
+                ?.drop(1)?.filter { it.isNotEmpty() }?.joinToString("") ?: ""
+            // ★シフト中は見出しも大文字にする —— 打つ前に大文字かどうかが分かる
+            if (m.englishCapsLock || m.englishSmartCaps || m.englishShiftNext) chars.uppercase() else chars
+        }
+        com.gime.android.engine.GamepadInputMode.KOREAN ->
+            com.gime.android.engine.KOREAN_ROW_NAMES.getOrElse(row) { "" }
+        com.gime.android.engine.GamepadInputMode.DEVANAGARI -> {
+            val varga = com.gime.android.engine.resolveDevaVarga(m.devaLsDir)
+            com.gime.android.engine.DEVA_VARGA_CONSONANTS[varga.index][0].toString()
+        }
+        // 声母待ち = その行の声母（bpmf）、韵母待ち = 打ちかけの声母 + その行の頭の韵母（zh+an）。
+        // ★IME を畳んでも残るので、「いまどちらの表か」はここで分かるようにする
+        // 注音の声調待ち = 声調を待っている音節（ㄏㄠ）
+        com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN -> {
+            val zhuyin = m.currentMode == com.gime.android.engine.GamepadInputMode.ZHUYIN
+            val pending = m.chinesePendingInitial
+            val syllable = m.chinesePendingSyllable
+            // 帯には十字でなく 1 語で（1 字ずつなら並べる: bpmf・ㄅㄆㄇㄈ / 2 字なら頭: zh）
+            val labels = chineseRowLabels(row, m).filter { it.isNotEmpty() }
+            val head = if (labels.isNotEmpty() && labels.all { it.length == 1 }) labels.joinToString("")
+                else labels.firstOrNull() ?: ""
+            when {
+                syllable != null -> com.gime.android.engine.Shuangpin.toZhuyin(syllable)
+                pending == null -> head
+                else -> "${initialCellLabel(pending, zhuyin)}+$head"
+            }
+        }
+    }
 }
 
+/// 英語のシフト状態の記号。無シフト or 他モードなら null。★Higgins と同じ字:
+/// - `⇧` = 次の 1 字だけ大文字
+/// - `△` = 大文字が続く（空白・記号で解ける）
+/// - `▲` = 大文字固定（LT 長押し）
+///
+/// iOS は SF Symbols（shift / shift.fill / capslock.fill）で、意味は 1 対 1 で対応する。
+internal fun englishShiftGlyph(m: GamepadInputManager): String? {
+    if (m.currentMode != com.gime.android.engine.GamepadInputMode.ENGLISH) return null
+    return when {
+        m.englishCapsLock -> "▲"
+        m.englishSmartCaps -> "△"
+        m.englishShiftNext -> "⇧"
+        else -> null
+    }
+}
+
+/// ヘッダの札（言語・段の見出し）。★2 つを同じ色と形にする（iOS と同じ）。
 @Composable
-fun Badge(
-    text: String,
-    color: Color,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-) {
+internal fun HeaderChip(label: String, large: Boolean = false) {
     Box(
         modifier = Modifier
-            .background(color, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .height(if (large) 28.dp else 22.dp)
+            .widthIn(min = if (large) 36.dp else 0.dp)
+            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+            .padding(horizontal = if (large) 10.dp else 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, style = tightTextStyle(fontSize = 12.sp, color = contentColor))
+        Text(
+            text = label,
+            style = tightTextStyle(
+                fontSize = if (large) 16.sp else 12.sp,
+                color = MaterialTheme.colorScheme.onPrimary,
+            ),
+        )
     }
 }
 
+/// 英語のシフト記号 + 段の見出し。★シフト記号は見出しの**左（外側）**に付ける（iOS と同じ）。
+@Composable
+internal fun RowIndicator(inputManager: GamepadInputManager) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        englishShiftGlyph(inputManager)?.let { glyph ->
+            Text(glyph, style = tightTextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.primary))
+        }
+        val text = rowIndicatorText(inputManager)
+        // ★見出しは言語の札より大きくする —— 打つときに目で追うのはこちら（実機の指摘）
+        if (text.isNotEmpty()) HeaderChip(text, large = true)
+    }
+}

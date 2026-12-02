@@ -1,0 +1,51 @@
+# GIME 中国語の補足語彙（GIME 自前のリスト）。
+#
+# AOSP（2010 年ごろ）にも HanLP にも無い、または頻度が低くてビルダの足切り（60 未満）で落ちる
+# 新しい語を足す。既に辞書にある語は merge_dict.py が読み飛ばすので、重複しても害は無い。
+#
+# 書式: 词<TAB>pin yin<TAB>頻度（省略時 10000 = 微信と同じくらい）
+# 読みは声調記号付きでも無しでもよい（merge_dict.py が落とす）。ü は ü / v のどちらでもよい。
+# ★1 語は 4 字まで（PinyinIME のビルダは 5 字以上を捨てる）。
+
+抖音	dǒu yīn
+网红	wǎng hóng
+新冠	xīn guān
+点赞	diǎn zàn
+短视频	duǎn shì pín
+区块链	qū kuài liàn
+共享单车	gòng xiǎng dān chē
+躺平	tǎng píng
+内卷	nèi juǎn
+直播间	zhí bō jiān
+小红书	xiǎo hóng shū
+京东	jīng dōng
+拼多多	pīn duō duō
+美团	měi tuán
+滴滴	dī dī
+健康码	jiàn kāng mǎ
+核酸	hé suān
+疫苗	yì miáo
+自媒体	zì méi tǐ
+吐槽	tǔ cáo
+颜值	yán zhí
+刷屏	shuā píng
+种草	zhòng cǎo
+带货	dài huò
+主播	zhǔ bō
+粉丝	fěn sī
+弹幕	dàn mù
+表情包	biǎo qíng bāo
+截图	jié tú
+微博	wēi bó
+公众号	gōng zhòng hào
+小程序	xiǎo chéng xù
+扫码	sǎo mǎ
+充电宝	chōng diàn bǎo
+人脸识别	rén liǎn shí bié
+大数据	dà shù jù
+云计算	yún jì suàn
+大模型	dà mó xíng
+元宇宙	yuán yǔ zhòu
+新能源	xīn néng yuán
+网购	wǎng gòu
+快递	kuài dì
