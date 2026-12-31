@@ -1,6 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  画面の文言（英語 = 既定）。日本語以外の端末ではこれが出る。
+  日本語は values-ja/strings.xml。文言を足すときは**両方**に足すこと。
+  言語を増やすときは values-<言語>/strings.xml を 1 枚足すだけでよい。
+-->
 <resources>
-    <string name="app_name">GIME</string>
-    <string name="ime_label">GIME（ゲームパッド入力）</string>
-    <string name="ime_subtype_japanese">日本語</string>
+    <!-- アプリと IME の名前 -->
+    <string name="app_name" translatable="false">GIME</string>
+    <string name="ime_label">GIME (gamepad input)</string>
+    <string name="ime_subtype_japanese">Japanese</string>
+
+    <!-- IME の帯 -->
+    <string name="ime_open_settings">Open GIME settings</string>
+    <string name="controller_not_connected">Not connected</string>
+    <string name="ime_compose_failed">GIME IME (fallback)\nCould not start Compose</string>
+
+    <!-- 準備 -->
+    <string name="setup_header">Setup</string>
+    <string name="setup_enable_title">1. Turn on GIME</string>
+    <string name="setup_enable_action">Open keyboard settings</string>
+    <string name="setup_select_title">2. Switch to GIME</string>
+    <string name="setup_select_action">Switch</string>
+    <string name="setup_done">✓ Done</string>
+    <string name="controller_header">Controller</string>
+
+    <!-- 試し打ち -->
+    <string name="trial_header">Try it out</string>
+    <string name="trial_hint">Tap here, then type with your gamepad</string>
+    <string name="trial_switch_note">Switch to GIME to type here with your gamepad (see Setup above).</string>
+
+    <!-- 言語の切替 -->
+    <string name="modes_header">Languages on the Start button</string>
+    <string name="modes_at_least_one">At least one language must stay on.</string>
+    <string name="mode_order_header">Switching order</string>
+    <string name="mode_not_installed">%1$s (not available on this device)</string>
+    <string name="mode_order_note">The Start button cycles from top to bottom.</string>
+
+    <!-- コントローラーの設定 -->
+    <string name="swap_dpad_title">Swap the D-pad and left stick</string>
+    <string name="swap_dpad_note">Choose the consonant row with the left stick. On controllers with the D-pad below the stick, such as Joy-Con, Xbox and Pro Controller, both thumbs can then work at the same height.</string>
+
+    <!-- 辞書 -->
+    <string name="dictionary_title">Dictionary</string>
+    <string name="dictionary_open">User dictionary and learning</string>
+    <string name="close">Close</string>
+    <string name="dictionary_add_header">Add a word</string>
+    <string name="dictionary_reading_label">Reading (hiragana)</string>
+    <string name="dictionary_word_label">Word (as it should appear)</string>
+    <string name="dictionary_pos_label">"Part of speech: "</string>
+    <string name="dictionary_add">Add</string>
+    <string name="dictionary_added">Added: %1$s → %2$s</string>
+    <string name="dictionary_add_failed">Could not add. Use kana, letters or numbers for the reading.</string>
+    <string name="dictionary_registered">Your words (%1$d)</string>
+    <string name="dictionary_delete">Delete</string>
+    <string name="dictionary_deleted">Deleted: %1$s</string>
+    <string name="dictionary_delete_all">Delete all</string>
+    <string name="dictionary_all_deleted">Deleted all words in the user dictionary</string>
+    <string name="leftover_header">Words that could not be moved from the previous version (%1$d)</string>
+    <string name="leftover_note">Their readings contain characters that cannot be used. Use kana, letters or numbers.</string>
+    <string name="leftover_fix">Fix</string>
+    <string name="leftover_fix_hint">Correct the reading, then tap Add</string>
+    <string name="learning_header">Learning history</string>
+    <string name="learning_note">Forgets which conversions you have chosen before</string>
+    <string name="learning_reset">Reset</string>
+    <string name="learning_cleared">Learning history deleted</string>
+    <string name="learning_clear_failed">Could not delete the learning history</string>
+
+    <!-- 品詞（表示だけ。Mozc へ渡すのは MozcUserDictionary の番号） -->
+    <string name="pos_noun">Noun</string>
+    <string name="pos_abbreviation">Abbreviation</string>
+    <string name="pos_proper_noun">Proper noun</string>
+    <string name="pos_person">Person name</string>
+    <string name="pos_family_name">Family name</string>
+    <string name="pos_given_name">Given name</string>
+    <string name="pos_organization">Organization</string>
+    <string name="pos_place">Place name</string>
+    <string name="pos_sahen_noun">Noun (suru verb)</string>
+    <string name="pos_number">Number</string>
+    <string name="pos_alphabet">Alphabet</string>
+    <string name="pos_symbol">Symbol</string>
+    <string name="pos_emoticon">Emoticon</string>
+    <string name="pos_adverb">Adverb</string>
+    <string name="pos_prenoun_adjectival">Prenoun adjectival</string>
+    <string name="pos_conjunction">Conjunction</string>
+    <string name="pos_interjection">Interjection</string>
+    <string name="pos_prefix">Prefix</string>
+
+    <!-- このアプリについて・ライセンス（題名とライセンス名は固有名詞なのでコードに置く） -->
+    <string name="about_header">About</string>
+    <string name="licenses_header">Open source licenses</string>
+    <string name="license_mozc">The Japanese kana-kanji conversion engine and its dictionary data (google/mozc). The engine is compiled from fcitx5-mozc for this app, and mozc.data is included unchanged. Most dictionary entries are under the NAIST License, and some are in the public domain.</string>
+    <string name="license_pinyinime">The Pinyin conversion engine for Simplified Chinese and its base dictionary (platform/packages/inputmethods/PinyinIME). The engine is compiled for this app, and the dictionary is rebuilt with words added from the sources below.</string>
+    <string name="license_hanlp">Words and frequencies (CoreNatureDictionary) and word readings (pinyin.txt) for the Chinese dictionary.</string>
+    <string name="license_mcbopomofo">Words, readings and frequencies for the Zhuyin (Traditional Chinese) dictionary (Source/Data in openvanilla/McBopomofo). Rebuilt for PinyinIME.</string>
+    <string name="license_pinyin_data">Character and word readings for the Chinese dictionary (pinyin.txt in mozillazg/pinyin-data and mozillazg/phrase-pinyin-data).</string>
+    <string name="license_material_icons">The gear icon (settings) on the keyboard bar. google/material-design-icons.</string>
+    <string name="license_jetpack">UI, runtime and standard libraries. Google / JetBrains.</string>
 </resources>

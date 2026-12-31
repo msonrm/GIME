@@ -14,3 +14,9 @@
     native <methods>;
 }
 -keep class com.gime.android.engine.HechimaNative { *; }
+
+# JNI（libgime_pinyin.so = 中国語・注音）。理由は上と同じ。
+-keepclasseswithmembernames,includedescriptorclasses class com.gime.android.engine.PinyinNative {
+    native <methods>;
+}
+-keep class com.gime.android.engine.PinyinNative { *; }

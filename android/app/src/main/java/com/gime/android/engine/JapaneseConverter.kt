@@ -62,7 +62,7 @@ class JapaneseConverter {
 
     /// エンジンを非同期で初期化する。
     ///
-    /// [onReady] は初期化に成功した直後（まだ IO ディスパッチャ上）で一度だけ呼ばれる。
+    /// [onReady] は初期化に成功した直後（まだ IO ディスパッチャ上）で、このインスタンスにつき一度だけ呼ばれる。
     /// ユーザー辞書の移行など、**エンジンが立っていないと実行できない後始末**に使う。
     fun initializeAsync(
         context: Context,
@@ -92,22 +92,16 @@ class JapaneseConverter {
             lastError = "libhechima.so をロードできない: ${HechimaNative.loadError ?: "?"}"
             return false
         }
-        // ★Mozc は Android で user profile の既定値を持たない（上流が「Java 層から注入」
-        //   する前提で空文字を返す）ので、init より前に必ず入れる。
         val profile = File(context.filesDir, PROFILE_DIR)
         if (!profile.exists() && !profile.mkdirs()) {
             lastError = "profile ディレクトリを作れない: ${profile.absolutePath}"
             return false
         }
-        val rcProfile = HechimaNative.nativeSetProfile(profile.absolutePath)
-        if (rcProfile != 0) {
-            lastError = "mozc setProfile rc=$rcProfile"
-            return false
-        }
-        // 辞書は APK の assets から**コピーせず** mmap したまま読む（noCompress 前提）
-        val rc = HechimaNative.nativeInitFromAsset(context.assets, MOZC_DATA_ASSET)
-        if (rc != 0) {
-            lastError = "mozc init rc=$rc (assets/$MOZC_DATA_ASSET)"
+        // 辞書は APK の assets から**コピーせず** mmap したまま読む（noCompress 前提）。
+        // エンジンはプロセスに 1 つ。IME とアプリの画面のどちらから来ても、立てるのは最初の 1 回だけ
+        val error = HechimaNative.initOnce(profile.absolutePath, context.assets, MOZC_DATA_ASSET)
+        if (error != null) {
+            lastError = error
             return false
         }
         if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {

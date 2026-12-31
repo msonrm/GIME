@@ -89,12 +89,14 @@ class GimeModeSettings(context: Context) {
     }
 
     /// 保存済みリストを読み出す。未保存ならデフォルト（全モード）を返す。
+    /// 旧版（0.3.0 まで）の中国語 2 モードは名前が違うので、今の同じ字体のモードへ読み替える
+    /// （読み替えないと、言語の設定を変えたことのある人だけ中国語が黙って消える）
     private fun loadFromPrefs(): List<GamepadInputMode> {
         val raw = prefs.getString(KEY_ENABLED, null)
         if (raw.isNullOrBlank()) return GamepadInputMode.entries.toList()
-        val modes = raw.split(SEP).mapNotNull { name ->
-            runCatching { GamepadInputMode.valueOf(name.trim()) }.getOrNull()
-        }
+        val modes = raw.split(SEP).map { it.trim() }.mapNotNull { name ->
+            LEGACY_NAMES[name] ?: runCatching { GamepadInputMode.valueOf(name) }.getOrNull()
+        }.distinct()
         return if (modes.isEmpty()) GamepadInputMode.entries.toList() else modes
     }
 
@@ -102,5 +104,10 @@ class GimeModeSettings(context: Context) {
         private const val PREFS_NAME = "gime_mode_settings"
         private const val KEY_ENABLED = "enabled_modes_ordered"
         private const val SEP = ","
+
+        private val LEGACY_NAMES = mapOf(
+            "CHINESE_SIMPLIFIED" to GamepadInputMode.CHINESE,
+            "CHINESE_TRADITIONAL" to GamepadInputMode.ZHUYIN,
+        )
     }
 }

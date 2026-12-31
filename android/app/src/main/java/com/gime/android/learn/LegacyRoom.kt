@@ -63,6 +63,6 @@ interface UserWordDao {
     @Query("SELECT * FROM user_word ORDER BY created_at DESC")
     suspend fun all(): List<UserWord>
 
-    @Query("DELETE FROM user_word")
-    suspend fun deleteAll()
+    @Query("DELETE FROM user_word WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

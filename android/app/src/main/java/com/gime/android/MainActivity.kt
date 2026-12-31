@@ -2,7 +2,9 @@ package com.gime.android
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.hardware.input.InputManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.InputDevice
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.gime.android.engine.JapaneseConverter
 import com.gime.android.engine.MozcUserDictionary
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applySystemBarAppearance()
 
         // 辞書画面（ユーザー辞書・学習の消去）のために Mozc を初期化する。
         // 立ち上がったら、旧エンジン時代に Room へ登録されたユーザー辞書を一度だけ移す
@@ -92,6 +96,22 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    /// 画面の上（時計・電波）と下のバーのアイコンの色を、今のテーマに合わせる。
+    ///
+    /// ★Android 15 以降はアプリの地がバーの裏まで広がる。何も指定しないとアイコンは常に白で、
+    ///   明るいテーマでは地に溶けて読めない（2026-12-31 の指摘。IME の窓の
+    ///   `applyNavigationBarAppearance` と同じ話）。14 以前はバーに濃い色が敷かれるので白のままでよい。
+    /// テーマが変わると Activity は作り直される（`configChanges` に uiMode は無い）ので、onCreate の 1 回で足りる
+    private fun applySystemBarAppearance() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
         }
     }
 

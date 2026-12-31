@@ -19,9 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gime.android.R
 import com.gime.android.engine.JapaneseConverter
 
 /// 準備の状態。`MainActivity` が resume・フォーカス復帰・コントローラーの抜き差しのたびに読み直す
@@ -109,19 +111,19 @@ private fun SetupSection(
     onOpenImeSettings: () -> Unit,
     onPickIme: () -> Unit,
 ) {
-    SectionHeader("準備")
+    SectionHeader(stringResource(R.string.setup_header))
     SectionCard {
         SetupRow(
-            title = "1. GIME を有効にする",
+            title = stringResource(R.string.setup_enable_title),
             done = setup.imeEnabled,
-            actionLabel = "IME 設定を開く",
+            actionLabel = stringResource(R.string.setup_enable_action),
             actionEnabled = true,
             onAction = onOpenImeSettings,
         )
         SetupRow(
-            title = "2. GIME に切り替える",
+            title = stringResource(R.string.setup_select_title),
             done = setup.imeSelected,
-            actionLabel = "切り替える",
+            actionLabel = stringResource(R.string.setup_select_action),
             // 有効になっていない IME は切替の一覧に出ない
             actionEnabled = setup.imeEnabled,
             onAction = onPickIme,
@@ -136,9 +138,9 @@ private fun SetupSection(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text("コントローラー")
+            Text(stringResource(R.string.controller_header))
             Text(
-                text = if (setup.controllers.isEmpty()) "未接続" else setup.controllers.joinToString("\n"),
+                text = if (setup.controllers.isEmpty()) stringResource(R.string.controller_not_connected) else setup.controllers.joinToString("\n"),
                 fontSize = 13.sp,
                 color = if (setup.controllers.isEmpty()) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -165,7 +167,7 @@ private fun SetupRow(
         Text(title, modifier = Modifier.weight(1f))
         if (done) {
             Text(
-                "✓ 済み",
+                stringResource(R.string.setup_done),
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
@@ -184,7 +186,7 @@ private fun SetupRow(
 ///   （Pixel 10 で実測）。ほかのアプリで打つのと同じ見え方にするため、相手として一番多い形に揃える。
 @Composable
 private fun TrialSection(setup: SetupState) {
-    SectionHeader("試し打ち")
+    SectionHeader(stringResource(R.string.trial_header))
     val colors = MaterialTheme.colorScheme
     val textColor = colors.onSurface.toArgb()
     val hintColor = colors.onSurfaceVariant.toArgb()
@@ -194,7 +196,7 @@ private fun TrialSection(setup: SetupState) {
         factory = { context ->
             EditText(context).apply {
                 id = android.view.View.generateViewId()  // 回転などで中身を保持する
-                hint = "ここをタップして、ゲームパッドで打つ"
+                hint = context.getString(R.string.trial_hint)
                 textSize = 18f
                 minLines = 4
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
@@ -212,7 +214,7 @@ private fun TrialSection(setup: SetupState) {
     )
     if (!setup.imeSelected) {
         Text(
-            "GIME に切り替えると、ここでゲームパッドで打てます（上の「準備」）。",
+            stringResource(R.string.trial_switch_note),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp),
@@ -224,7 +226,7 @@ private fun TrialSection(setup: SetupState) {
 
 @Composable
 private fun DictionarySection(onOpen: () -> Unit) {
-    SectionHeader("辞書")
+    SectionHeader(stringResource(R.string.dictionary_title))
     SectionCard {
         Row(
             modifier = Modifier
@@ -233,7 +235,7 @@ private fun DictionarySection(onOpen: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("ユーザー辞書と学習", modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.dictionary_open), modifier = Modifier.weight(1f))
             Text("▶", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }

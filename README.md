@@ -7,7 +7,7 @@ iPad / Android + ゲームパッドで日本語・英語・韓国語・**Devanag
 - **iPad 版**: `Sources/GIME/` / Swift Playgrounds or Xcode でビルド
 - **Android 版**: `android/` / Android Studio でビルド、または [Releases](https://github.com/msonrm/GIME/releases) から署名済み APK をダウンロード
   - Android アプリ名: **GIME**（applicationId: `com.msonrm.gime`）
-  - Android 10 以上
+  - Android 9 以上（64 ビット端末）
   - システム IME として任意アプリに入力
 
 ## 特徴
@@ -35,7 +35,7 @@ open GIME
 
 ## 入力モード
 
-Start ボタンでモードをサイクルする（日本語 → 英語 → 韓国語 → Devanagari → 拼音 → 注音 → 日本語。設定で有効化と並べ替えができる。拼音・注音は最初はオフ）。
+Start ボタンでモードをサイクルする（日本語 → 英語 → 韓国語 → Devanagari → 拼音 → 注音 → 日本語。設定で有効化と並べ替えができる。拼音・注音は、iPad 版では最初はオフ、Android 版では最初からオン）。
 
 ### 日本語モード
 

@@ -1,6 +1,6 @@
 # Privacy Policy — GIME for Android
 
-*Last updated: July 7, 2026*
+*Last updated: December 31, 2026*
 
 ## Overview
 
@@ -33,17 +33,31 @@ purely local IME.)
 
 The App stores the following data locally on your device only:
 
-- **User dictionary entries** — Custom word entries you add to the user
-  dictionary, stored in a Room database.
-- **Learning history** — Reading→surface pairs accumulated as you confirm
-  conversions, stored in the same Room database for prediction quality
-  improvement. Can be reset via the dictionary screen.
+- **User dictionary entries** — Custom words you add to the Japanese user
+  dictionary, stored in files in the App's private storage. (Words added in
+  versions up to 0.3.0 were kept in a local database. They are moved to the
+  new files when you update; words that cannot be moved stay in that database
+  until you fix or delete them on the dictionary screen.)
+- **Japanese learning history** — Conversions you confirm, kept in files in
+  the App's private storage so that your preferred candidates come first.
+  Can be reset on the dictionary screen.
+- **Chinese learning history (Pinyin / Zhuyin)** — Phrases you confirm, kept
+  in separate files in the App's private storage. These can be removed by
+  clearing the App's data in Android settings.
 - **App settings** — Language mode preferences (which input modes are
-  enabled and their cycle order) and UI settings, stored via
-  SharedPreferences.
+  enabled and their cycle order), controller settings, and UI settings.
 
-This data never leaves your device and is automatically deleted when you
-uninstall the App.
+The App itself never sends this data anywhere. It is deleted from your device
+when you uninstall the App.
+
+### Android backup
+
+If backup is turned on in your device's settings, Android itself may include
+the App's Japanese user dictionary, Japanese learning history, and settings in
+the backup of your device, which is stored in your own Google Account, or copy
+them when you set up a new device. This is a feature of Android, controlled by
+you in the device settings. The developer has no access to these backups.
+Chinese learning history is not included in them.
 
 ## Permissions
 
@@ -61,6 +75,10 @@ components:
 - Mozc (BSD-3-Clause / NAIST License / Public Domain) — On-device Japanese
   kana-to-kanji conversion engine and dictionary, compiled from
   fcitx-contrib/fcitx5-mozc and bundled as a native library
+- PinyinIME from the Android Open Source Project (Apache 2.0) — On-device
+  Chinese conversion engine for the Pinyin and Zhuyin modes. Its dictionaries
+  are built from PinyinIME, HanLP (Apache 2.0), pinyin-data /
+  phrase-pinyin-data (MIT), and McBopomofo (MIT)
 - AndroidX libraries (Apache 2.0) — Standard Android UI / database /
   lifecycle support, including Jetpack Compose and Room
 - kotlinx-serialization-json (Apache 2.0) — Local JSON parsing for

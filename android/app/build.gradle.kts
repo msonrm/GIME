@@ -29,16 +29,31 @@ private fun computeVersionCode(): Int {
     }
 }
 
+/// versionName（ストアとアプリの設定画面に出る番号）。
+///
+/// リリースのワークフローが GIME_VERSION_NAME で渡す（タグ・Release の番号と必ず揃う）。
+/// 手元のビルドでは下の既定値 = **次に出す版**を使うので、リリースしたら上げておく。
+private fun computeVersionName(): String =
+    System.getenv("GIME_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.4.0"
+
 android {
     namespace = "com.gime.android"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.msonrm.gime"
         minSdk = 28
-        targetSdk = 35
+        // Google Play は 2026-08-31 から更新にも 36（Android 16）を求める
+        targetSdk = 36
         versionCode = computeVersionCode()
-        versionName = "0.1.0"
+        versionName = computeVersionName()
+
+        // 変換エンジン（libhechima.so・libgime_pinyin.so）は 64 ビットの 2 つしか焼いていない。
+        // ★絞らないと、AndroidX が持ち込む 32 ビットの .so のせいで 32 ビット端末にも配られ、
+        //   日本語が変換できない版が入ってしまう
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     signingConfigs {

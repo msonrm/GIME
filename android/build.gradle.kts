@@ -1,5 +1,6 @@
 plugins {
-    id("com.android.application") version "8.7.3" apply false
+    // compileSdk 36 には 8.9.1 以上が要る（Gradle は 8.11.1 のままでよい）
+    id("com.android.application") version "8.9.1" apply false
     id("org.jetbrains.kotlin.android") version "2.1.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.1.0" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.1.0" apply false

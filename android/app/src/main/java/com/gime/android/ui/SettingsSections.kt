@@ -10,10 +10,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gime.android.R
 import com.gime.android.engine.GamepadInputMode
 import com.gime.android.settings.GimeModeSettings
 
@@ -43,7 +45,7 @@ internal fun ModeSettingsSections() {
 
 
     // --- Start ボタンの言語切替 ---
-    SectionHeader("Start ボタンの言語切替")
+    SectionHeader(stringResource(R.string.modes_header))
     SectionCard {
         GamepadInputMode.entries.filter { usable(it) }.forEach { mode ->
             val isEnabled = store.enabledModes.contains(mode)
@@ -67,7 +69,7 @@ internal fun ModeSettingsSections() {
             }
         }
         Text(
-            "少なくとも 1 つのモードは常に有効である必要があります。",
+            stringResource(R.string.modes_at_least_one),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -75,7 +77,7 @@ internal fun ModeSettingsSections() {
     }
 
     // --- 切替順序 ---
-    SectionHeader("切替順序")
+    SectionHeader(stringResource(R.string.mode_order_header))
     SectionCard {
         val enabled = store.enabledModes
         enabled.forEachIndexed { i, mode ->
@@ -92,7 +94,8 @@ internal fun ModeSettingsSections() {
                     modifier = Modifier.widthIn(min = 24.dp),
                 )
                 Text(
-                    if (usable(mode)) mode.settingsLabel else "${mode.settingsLabel}（この端末には入っていません）",
+                    if (usable(mode)) mode.settingsLabel
+                    else stringResource(R.string.mode_not_installed, mode.settingsLabel),
                     modifier = Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -111,7 +114,7 @@ internal fun ModeSettingsSections() {
             }
         }
         Text(
-            "Start ボタンは上から順にサイクルします。",
+            stringResource(R.string.mode_order_note),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -125,7 +128,7 @@ internal fun ControllerSettingsSection() {
     val context = LocalContext.current
     val store = remember { com.gime.android.settings.ControllerSettings(context) }
 
-    SectionHeader("コントローラー")
+    SectionHeader(stringResource(R.string.controller_header))
     SectionCard {
         Row(
             modifier = Modifier
@@ -134,10 +137,9 @@ internal fun ControllerSettingsSection() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("十字キーと左スティックを入れ替える", color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.swap_dpad_title), color = MaterialTheme.colorScheme.onSurface)
                 Text(
-                    "左スティックで子音の行を選びます。Joy-Con・Xbox・Pro コントローラーのように、" +
-                        "左の十字が下にある機種で、行と母音を同じ高さで押せます。",
+                    stringResource(R.string.swap_dpad_note),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -155,7 +157,7 @@ internal fun AboutSections() {
     val context = LocalContext.current
 
     // --- このアプリについて ---
-    SectionHeader("このアプリについて")
+    SectionHeader(stringResource(R.string.about_header))
     SectionCard {
         val versionLabel = remember(context) {
             runCatching {
@@ -184,12 +186,12 @@ internal fun AboutSections() {
     }
 
     // --- オープンソースライセンス ---
-    SectionHeader("オープンソースライセンス")
+    SectionHeader(stringResource(R.string.licenses_header))
     SectionCard {
         LicenseEntry(
             title = "Mozc",
             subtitle = "BSD-3-Clause / NAIST License / Public Domain — Copyright 2010-2018 Google Inc.",
-            body = "日本語かな漢字変換エンジン本体と辞書データ（google/mozc）。エンジンは fcitx5-mozc のビルドを自前でコンパイルし、辞書は mozc.data をそのまま同梱しています。辞書エントリの大部分は NAIST License、一部は Public Domain です。",
+            body = stringResource(R.string.license_mozc),
             licenseText = null,
         )
         HorizontalDivider()
@@ -197,42 +199,42 @@ internal fun AboutSections() {
         LicenseEntry(
             title = "PinyinIME（Android Open Source Project）",
             subtitle = "Apache License 2.0 — Copyright 2009 The Android Open Source Project",
-            body = "中国語（簡体）のピンイン → 漢字変換エンジンと基本辞書（platform/packages/inputmethods/PinyinIME）。エンジンを自前でコンパイルし、辞書は下の資料の語彙を足して組み直しています。",
+            body = stringResource(R.string.license_pinyinime),
             licenseText = null,
         )
         HorizontalDivider()
         LicenseEntry(
             title = "HanLP",
             subtitle = "Apache License 2.0 — https://github.com/hankcs/HanLP",
-            body = "中国語辞書の語彙と頻度（CoreNatureDictionary）と、語の読み（pinyin.txt）。",
+            body = stringResource(R.string.license_hanlp),
             licenseText = null,
         )
         HorizontalDivider()
         LicenseEntry(
             title = "小麥注音（McBopomofo）",
             subtitle = "MIT License — Copyright (c) 2011-2026 Mengjuei Hsieh et al.",
-            body = "注音（繁體）の辞書の語彙・読み・頻度（openvanilla/McBopomofo の Source/Data）。PinyinIME 用に組み直しています。",
+            body = stringResource(R.string.license_mcbopomofo),
             licenseText = null,
         )
         HorizontalDivider()
         LicenseEntry(
             title = "pinyin-data / phrase-pinyin-data",
             subtitle = "MIT License — Copyright (c) 2016 / 2017 mozillazg",
-            body = "中国語辞書の字と語の読み（mozillazg/pinyin-data・mozillazg/phrase-pinyin-data の pinyin.txt）。",
+            body = stringResource(R.string.license_pinyin_data),
             licenseText = null,
         )
         HorizontalDivider()
         LicenseEntry(
             title = "Material Icons",
             subtitle = "Apache License 2.0 — Google",
-            body = "キーボードの帯の歯車（settings）。google/material-design-icons。",
+            body = stringResource(R.string.license_material_icons),
             licenseText = null,
         )
         HorizontalDivider()
         LicenseEntry(
             title = "Jetpack Compose / AndroidX / Kotlin",
             subtitle = "Apache License 2.0",
-            body = "UI・ランタイム・標準ライブラリ。Google / JetBrains。",
+            body = stringResource(R.string.license_jetpack),
             licenseText = null,
         )
     }

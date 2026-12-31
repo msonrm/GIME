@@ -43,16 +43,40 @@ object HechimaNative {
         }
     }
 
-    // MARK: - 初期化（並行呼び出しが始まる前に 1 回だけ。ロック不要）
+    // MARK: - 初期化
+
+    /// エンジンが立っているか。[lock] の中でだけ読み書きする
+    private var initialized = false
+
+    /// エンジンを立てる。**プロセスで 1 回だけ**実行し、2 回目からは何もせず成功を返す。
+    ///
+    /// ★IME とアプリの画面は同じプロセスにいて、それぞれが自分の `JapaneseConverter` から
+    ///   ここへ来る（画面は回転のたびに作り直される）。native の初期化は大域のエンジンを
+    ///   **差し替える**ので、変換の途中でもう一度走らせると解放済みのエンジンを触って落ちる。
+    ///   だから他の呼び出しと同じ [lock] の中で、最初の 1 回だけ通す。
+    ///
+    /// 戻り値 = 失敗の理由。成功なら null。失敗したときは次の呼び出しでやり直せる。
+    suspend fun initOnce(profileDir: String, assets: AssetManager, dataAsset: String): String? =
+        lock.withLock {
+            if (initialized) return@withLock null
+            // Mozc は Android で user profile の既定値を持たない（上流が「Java 層から注入」
+            // する前提で空文字を返す）ので、init より前に必ず入れる
+            val rcProfile = nativeSetProfile(profileDir)
+            if (rcProfile != 0) return@withLock "mozc setProfile rc=$rcProfile"
+            val rc = nativeInitFromAsset(assets, dataAsset)
+            if (rc != 0) return@withLock "mozc init rc=$rc (assets/$dataAsset)"
+            initialized = true
+            null
+        }
 
     /// 学習・設定・ユーザー辞書の置き場。**init より前に呼ぶこと**。
-    external fun nativeSetProfile(dir: String): Int
+    private external fun nativeSetProfile(dir: String): Int
 
     /// 辞書を APK の assets から**コピーせずに** mmap して読む（noCompress 前提）。
-    external fun nativeInitFromAsset(assets: AssetManager, name: String): Int
+    private external fun nativeInitFromAsset(assets: AssetManager, name: String): Int
 
     /// 辞書をファイルから読む（デバッグ用）。
-    external fun nativeInitFromFile(path: String): Int
+    private external fun nativeInitFromFile(path: String): Int
 
     // MARK: - native（直接呼ばない。下の suspend ラッパー経由で使う）
 
@@ -139,7 +163,29 @@ object HechimaNative {
 
     /// よみは Mozc 純正の正規化・検証を通る（かな + 英数字は可、漢字等は拒否）。
     suspend fun dictAdd(reading: String, word: String, pos: Int): Boolean =
-        lock.withLock { nativeDictAdd(reading, word, pos) == 0 }
+        dictAddResult(reading, word, pos) == DictAddResult.ADDED
+
+    /// 登録の結果。[dictAdd] の「入ったか」だけでは足りない移行処理が使う
+    enum class DictAddResult {
+        /// 辞書に入った
+        ADDED,
+
+        /// よみに使えない文字がある。何度やっても入らない
+        INVALID_READING,
+
+        /// 保存できなかったなど。次は入るかもしれない
+        FAILED,
+    }
+
+    suspend fun dictAddResult(reading: String, word: String, pos: Int): DictAddResult =
+        lock.withLock {
+            when (nativeDictAdd(reading, word, pos)) {
+                // -4 = ファイルには保存できたが、すぐの読み直しに失敗した（次の起動で効く）
+                0, -4 -> DictAddResult.ADDED
+                -5 -> DictAddResult.INVALID_READING
+                else -> DictAddResult.FAILED
+            }
+        }
 
     suspend fun dictRemove(index: Int): Boolean =
         lock.withLock { nativeDictRemove(index) == 0 }

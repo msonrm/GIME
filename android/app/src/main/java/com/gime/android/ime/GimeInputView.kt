@@ -230,7 +230,7 @@ class GimeInputView(
 
     private fun setupTextFallback() {
         val tv = TextView(context).apply {
-            text = "GIME IME (fallback)\nCompose 初期化に失敗"
+            text = context.getString(com.gime.android.R.string.ime_compose_failed)
             setTextColor(AndroidColor.WHITE)
             setBackgroundColor(AndroidColor.parseColor("#202020"))
             setPadding(32, 32, 32, 32)
@@ -291,7 +291,7 @@ private fun CompactTitleBar(
             ) {
                 androidx.compose.material3.Icon(
                     painter = androidx.compose.ui.res.painterResource(com.gime.android.R.drawable.ic_gime_settings),
-                    contentDescription = "GIME の設定を開く",
+                    contentDescription = androidx.compose.ui.res.stringResource(com.gime.android.R.string.ime_open_settings),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
@@ -304,7 +304,7 @@ private fun CompactTitleBar(
             com.gime.android.ui.HeaderChip(modeLabel)
             if (!isConnected) {
                 Text(
-                    text = "未接続",
+                    text = androidx.compose.ui.res.stringResource(com.gime.android.R.string.controller_not_connected),
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.error,
                 )

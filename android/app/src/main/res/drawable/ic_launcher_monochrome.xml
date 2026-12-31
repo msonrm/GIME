@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- テーマアイコン用の単色版: 十字は枠線だけにして、文字と見分けられるようにする
+     android/scripts/make-launcher-icon.py が書き出す。手で直さない -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 41.5 41.5 L 41.5 29.5 C 41.5 27.29 43.29 25.5 45.5 25.5 L 62.5 25.5 C 64.71 25.5 66.5 27.29 66.5 29.5 L 66.5 41.5 L 78.5 41.5 C 80.71 41.5 82.5 43.29 82.5 45.5 L 82.5 62.5 C 82.5 64.71 80.71 66.5 78.5 66.5 L 66.5 66.5 L 66.5 78.5 C 66.5 80.71 64.71 82.5 62.5 82.5 L 45.5 82.5 C 43.29 82.5 41.5 80.71 41.5 78.5 L 41.5 66.5 L 29.5 66.5 C 27.29 66.5 25.5 64.71 25.5 62.5 L 25.5 45.5 C 25.5 43.29 27.29 41.5 29.5 41.5 L 41.5 41.5 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 48.45 29.84 C 51.43 30.24 55.61 30.02 58.6 29.29" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 52.72 27.1 C 52.15 31.96 52.28 36.12 53.68 40.31" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 57.24 31.55 C 55.97 36.37 52.39 40.53 49.65 40.42 C 47.15 40.18 47.62 36.12 51.43 34.22 C 55.26 32.68 60.38 33.51 60.38 36.97 C 60.38 39.58 58.35 41.01 55.61 41.52" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 48.37 60.7 L 52.91 47.3 L 55.09 47.3 L 59.63 60.7 L 57.86 60.7 L 54 49.28 L 50.14 60.7 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 51.71 55.74 L 56.29 55.74 L 56.84 57.39 L 51.16 57.39 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 72.72 46.66 C 73.33 47.61 73.87 48.56 74.21 49.58" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 66.8 50.33 L 80.4 50.33" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 77.41 50.33 C 76.32 55.36 72.24 58.9 67.07 60.12" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 69.79 50.33 C 71.15 55.36 75.23 58.9 80.13 60.12" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 47.63 69.58 C 49.03 66.63 54.31 66.36 54 69.85 C 53.84 71.99 52.14 72.66 50.25 72.66" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 50.25 72.66 C 53.06 72.66 55.09 73.6 55.09 75.88 C 55.09 80.84 49.03 81.1 46.7 74.14" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 52.66 72.59 C 54.4 74.34 56.68 74.6 58.97 73.6" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 58.97 67.57 L 58.97 80.3" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 56.01 67.57 L 62.04 67.57" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 28.05 48.89 L 34.4 48.89 C 34.4 53.31 32.19 56.35 27.78 58.42" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 38.13 47.1 L 38.13 60.9" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.65"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:pathData="M 38.13 53.45 L 41.71 53.45" />
+</vector>
