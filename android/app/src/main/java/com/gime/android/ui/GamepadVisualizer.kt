@@ -290,6 +290,8 @@ private val BUTTON_FONT = 13.sp
 private val STICK_OUTER = 68.dp
 private val STICK_CELL = 20.dp
 private val STICK_FONT = 12.sp
+/// 改行の札（`StickCell` が図形で描く）
+private const val RETURN_LABEL = "↵"
 
 /// 1 つの D-pad セル。英語は 4 文字を十字配置（フェイスボタンの向きと対応）で表示し、
 /// 日本語 / 韓国語 / Devanagari は 1 語を中央に表示する。
@@ -661,7 +663,15 @@ private fun StickCell(
             .background(bg, androidx.compose.foundation.shape.CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (label.isNotEmpty()) {
+        if (label == RETURN_LABEL) {
+            // 文字の ↵ は「✓」の半分ほどに見えるので、図形で大きさを揃える
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(com.gime.android.R.drawable.ic_gime_return),
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp),
+            )
+        } else if (label.isNotEmpty()) {
             Text(label, style = tightTextStyle(fontSize = STICK_FONT, color = fg), maxLines = 1)
         }
     }
@@ -684,16 +694,14 @@ private fun stickDirectionLabel(
 
 /// LS 方向別の役割ラベル。GamepadInputManager の LS 処理ロジックと対応。
 ///
-/// カーソル移動と「特殊アクション（候補/文節/変換）」を視覚的に区別するため、
-/// カーソルは細い矢印 (↑↓←→)、特殊アクションは太い矢印 (⇧⇩⇦⇨) を使う。
+/// ★矢印はどの状態でも同じ細い矢印（↑↓←→）。以前は状態ごとに太い・点線の矢印へ替えていたが、
+/// 大きさが揃わず落ち着かなかった（2027-01-02 の指摘）。矢印で伝わらない働きだけ字で出す。
 ///
-///   - 日本語 / 変換中: 4 方向 = 候補・文節操作 → ⇧⇩⇦⇨
-///   - 日本語 / 未変換バッファあり: ↓ = 変換 → ⇩、←→ = カーソル → ←/→
-///   - 中国語 / 候補表示中: ↑↓ = 候補サイクル → ⇧/⇩、←→ = カーソル → ←/→
-///   - Devanagari / RT 押下中: 4 方向 = カーソル → ↑↓←→
+///   - 日本語 / 打ちかけ・選択中: ↓ = 換（変換・再変換）
+///   - 日本語 / 変換中に RT: ←→ = 縮・伸（文節の伸縮）
+///   - Devanagari / RT 押下中: 4 方向 = カーソル
 ///   - Devanagari / 非 varga モード: 方向に意味なし → 空欄
 ///   - Devanagari / 通常: 4 方向 = varga 選択（क/च/ट/त）
-///   - その他 (英語 / 韓国語 / アイドル日本語 / 中国語候補なし): 4 方向 = カーソル
 private fun lsDirectionLabel(
     dir: GamepadInputManager.StickDirection,
     mode: com.gime.android.engine.GamepadInputMode,
@@ -717,41 +725,17 @@ private fun lsDirectionLabel(
         }
     }
 
-    // 日本語 / 変換中・中国語 / 打ちかけ中: 全方向が特殊アクション → 太い矢印
-    // （中国語は ↑↓ = 候補、←→ = ページ）
-    if ((mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.isConverting) ||
-        ((mode == com.gime.android.engine.GamepadInputMode.CHINESE || mode == com.gime.android.engine.GamepadInputMode.ZHUYIN) && m.chineseComposing)) {
-        return when (dir) {
-            GamepadInputManager.StickDirection.UP -> "⇧"
-            GamepadInputManager.StickDirection.DOWN -> "⇩"
-            GamepadInputManager.StickDirection.LEFT -> "⇦"
-            GamepadInputManager.StickDirection.RIGHT -> "⇨"
-            else -> ""
+    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE) {
+        // 変換中に RT を押している間の ←→ = 文節の伸縮
+        if (m.isConverting && m.btnRT) {
+            if (dir == GamepadInputManager.StickDirection.LEFT) return "縮"
+            if (dir == GamepadInputManager.StickDirection.RIGHT) return "伸"
         }
+        // 打ちかけの ↓ = 変換、選択中の ↓ = 再変換（RT を押している間は範囲選択なので出さない）
+        if (!m.isConverting && !m.btnRT && dir == GamepadInputManager.StickDirection.DOWN &&
+            (m.hiraganaBuffer.isNotEmpty() || m.hasSelection)) return "換"
     }
-    // 日本語 / RT を押している: 範囲選択（点線の矢印 = 選択の端を動かす）
-    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.btnRT) {
-        return when (dir) {
-            GamepadInputManager.StickDirection.UP -> "⇡"
-            GamepadInputManager.StickDirection.DOWN -> "⇣"
-            GamepadInputManager.StickDirection.LEFT -> "⇠"
-            GamepadInputManager.StickDirection.RIGHT -> "⇢"
-            else -> ""
-        }
-    }
-    // 日本語 / 選択あり: ↓ だけ特殊（再変換）、他はカーソル（押した向きの端に畳む）
-    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.hasSelection &&
-        m.hiraganaBuffer.isEmpty()) {
-        return if (dir == GamepadInputManager.StickDirection.DOWN) "⇩" else cursorArrowLabel(dir)
-    }
-    // 日本語 / 未変換バッファあり: ↓ だけ特殊（変換）、他はカーソル
-    if (mode == com.gime.android.engine.GamepadInputMode.JAPANESE && m.hiraganaBuffer.isNotEmpty()) {
-        return when (dir) {
-            GamepadInputManager.StickDirection.DOWN -> "⇩"
-            else -> cursorArrowLabel(dir)
-        }
-    }
-    // フォールバック: カーソル移動
+    // それ以外はどの状態でも同じ矢印（カーソル・範囲選択・候補・文節・ページ）
     return cursorArrowLabel(dir)
 }
 
@@ -830,7 +814,7 @@ private fun stickCenterLabel(
     StickRole.LEFT -> when (mode) {
         com.gime.android.engine.GamepadInputMode.DEVANAGARI -> when {
             // RT 押下中: LS click = 改行
-            m.btnRT -> "↵"
+            m.btnRT -> RETURN_LABEL
             // 非 varga モード: ✻
             m.devaNonVargaActive -> "✻"
             // 通常: 現在 latch している varga 代表子音
@@ -840,10 +824,10 @@ private fun stickCenterLabel(
             }
         }
         com.gime.android.engine.GamepadInputMode.JAPANESE ->
-            if (m.isConverting || m.hiraganaBuffer.isNotEmpty()) "✓" else "↵"
+            if (m.isConverting || m.hiraganaBuffer.isNotEmpty()) "✓" else RETURN_LABEL
         com.gime.android.engine.GamepadInputMode.CHINESE, com.gime.android.engine.GamepadInputMode.ZHUYIN ->
-            if (m.chineseComposing) "✓" else "↵"
-        else -> "↵"
+            if (m.chineseComposing) "✓" else RETURN_LABEL
+        else -> RETURN_LABEL
     }
     StickRole.RIGHT -> "✕"  // 取消
 }

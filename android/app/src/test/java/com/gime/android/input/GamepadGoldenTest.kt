@@ -73,7 +73,7 @@ class GamepadGoldenTest(
  * テキスト欄の振る舞いは素朴な 1 行のエディタ（2026-11-19 に撤去したアプリ単体のエディタと同じ）:
  * `replaceCount` はカーソル直前の字を置き換え、改行は "\n" を入れる。
  */
-private class Harness {
+internal class Harness {
     val manager = GamepadInputManager()
     var text = StringBuilder()
     var cursor = 0

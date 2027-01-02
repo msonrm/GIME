@@ -278,10 +278,13 @@ class GamepadInputManager {
     /// 再変換中の元の表記。R3（取り消し）で**元の字に戻す**ために持つ（null = 通常の変換）
     private var reconvertOriginal: String? = null
 
-    /// RT を範囲選択（RT+LS）に使ったか。★使ったら離しても「ん」を出さない
+    /// RT を範囲選択・文節の伸縮（RT+LS）に使ったか。★使ったら離しても「ん」を出さない
     ///   （editor-mock で「文書の端で選択を伸ばすと、選んだ字が『ん』に化ける」を踏んだ —— 動けたかどうかに
     ///   関わらず、向きを入れた時点で立てる）。RT の押下エッジでは消さず、離したときに消す
     private var rtUsedForSelection = false
+
+    /// まだ適用していない文節の伸縮（先頭 = いま変換し直している分）
+    private val pendingResizes = ArrayDeque<Int>()
 
     /// 再変換に入れる選択の長さの上限（字）。Mozc の 1 回の変換に収まる長さに留める
     private val RECONVERT_MAX = 64
@@ -913,8 +916,16 @@ class GamepadInputManager {
                 // 変換中: 上下で候補サイクル、左右でフォーカス文節切替
                 if (lStickDown && !prevLStickDown) cycleCandidate(+1)
                 if (lStickUp && !prevLStickUp) cycleCandidate(-1)
-                if (lStickLeft && !prevLStickLeft) focusPrevBunsetsu()
-                if (lStickRight && !prevLStickRight) focusNextBunsetsu()
+                if (rtNow) {
+                    // RT+←→ = 選んでいる文節を縮める・伸ばす（PC の Shift+←→。へちま・Higgins と同じ）
+                    // ★RT を離しても「ん」を出さない（出すと変換が確定してしまう）。↑↓ だけのときも同じ
+                    if (lsEdge) rtUsedForSelection = true
+                    if (lStickLeft && !prevLStickLeft) resizeBunsetsu(-1)
+                    if (lStickRight && !prevLStickRight) resizeBunsetsu(+1)
+                } else {
+                    if (lStickLeft && !prevLStickLeft) focusPrevBunsetsu()
+                    if (lStickRight && !prevLStickRight) focusNextBunsetsu()
+                }
             }
             inJapanese && rtNow && lsEdge -> {
                 // RT+LS: 範囲選択（←→ = 1 字・↑↓ = 1 行）。★editor-mock と同じ割り当て
@@ -1379,6 +1390,49 @@ class GamepadInputManager {
         if (focusedBunsetsuIndex >= bunsetsuCandidates.size - 1) return
         focusedBunsetsuIndex += 1
         japaneseWindowStart = 0
+    }
+
+    /// 選んでいる文節を [offset] 字（よみ）だけ伸ばす・縮める。
+    ///
+    /// 手前の文節は、選んだ候補ごとそのまま残す。選んでいる文節とその後ろは変換し直す
+    /// （後ろの区切りは Mozc に任せる）。縮めて 0 字・伸ばして文の端を越えるときは何もしない。
+    /// ★変換は別スレッドなので、続けて倒した分は溜めておき、1 つずつ順に適用する
+    private fun resizeBunsetsu(offset: Int) {
+        if (!isConverting) return
+        pendingResizes.addLast(offset)
+        if (pendingResizes.size > 1) return  // 先に倒した分の処理が、続けて拾う
+        val converter = japaneseConverter
+        val scope = coroutineScope
+        if (converter == null || scope == null) {
+            pendingResizes.clear()
+            return
+        }
+        scope.launch {
+            try {
+                while (isConverting && pendingResizes.isNotEmpty()) {
+                    val readings = bunsetsuReadings
+                    val focused = focusedBunsetsuIndex
+                    val sizes = resizedBunsetsuSizes(readings, focused, pendingResizes.first())
+                    val result = sizes?.let {
+                        withContext(Dispatchers.Default) { converter.convertWithSizes(readings.joinToString(""), it) }
+                    }
+                    // 待っているあいだに確定・取り消し・文節の移動があったら、古い結果は捨てる
+                    if (!isConverting || bunsetsuReadings !== readings || focusedBunsetsuIndex != focused) return@launch
+                    if (result != null && result.size > focused) applyResized(result, focused)
+                    pendingResizes.removeFirst()
+                }
+            } finally {
+                pendingResizes.clear()
+            }
+        }
+    }
+
+    private fun applyResized(result: JapaneseConverter.BunsetsuResult, focused: Int) {
+        bunsetsuReadings = bunsetsuReadings.take(focused) + result.readings.drop(focused)
+        bunsetsuCandidates = bunsetsuCandidates.take(focused) + result.candidates.drop(focused)
+        bunsetsuSelectedIndices = bunsetsuSelectedIndices.take(focused) + List(result.size - focused) { 0 }
+        japaneseWindowStart = 0
+        updateTextFieldFromBunsetsu()
     }
 
     /// 各文節の現在選択 surface を連結してテキストフィールドに反映

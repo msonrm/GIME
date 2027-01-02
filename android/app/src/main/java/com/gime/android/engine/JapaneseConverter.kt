@@ -19,7 +19,8 @@ import java.io.File
 ///
 /// この層は状態機械を持たない —— 文節と候補を返すだけで、
 /// 何を選んでいるか・いつ確定するかは `GamepadInputManager` 側が持つ。
-class JapaneseConverter {
+/// （`open` はテストで偽物に差し替えるため。.so は JVM のテストで読めない）
+open class JapaneseConverter {
 
     /// 変換候補
     data class Candidate(
@@ -43,7 +44,7 @@ class JapaneseConverter {
 
     private val initLock = Mutex()
 
-    val isReady: Boolean get() = ready
+    open val isReady: Boolean get() = ready
 
     /// 直近のエラー（UI 表示用）。logcat が取れない環境での診断用。
     var lastError: String? by mutableStateOf(null)
@@ -161,13 +162,25 @@ class JapaneseConverter {
     /// 文節分割された変換結果を返す。
     ///
     /// 文節ごとの候補は最大 [MAX_CANDIDATES] 件（読みのひらがなを含めて）。
-    suspend fun convertBunsetsu(reading: String, nPerBunsetsu: Int = MAX_CANDIDATES): BunsetsuResult? {
+    open suspend fun convertBunsetsu(reading: String, nPerBunsetsu: Int = MAX_CANDIDATES): BunsetsuResult? {
         if (!ready || reading.isEmpty()) return null
         val segs = HechimaNative.convert(reading, nPerBunsetsu)
         if (segs.isEmpty()) return null
         return BunsetsuResult(
             readings = segs.map { it.key },
             candidates = segs.map { withKanaFallback(it, nPerBunsetsu) },
+        )
+    }
+
+    /// 文節の区切りを指定して変換し直す（文節の伸縮）。[sizes] = 先頭からの各文節のよみ文字数で、
+    /// 並びより後ろの区切りは Mozc に任せる。そう区切れないときは null（呼び元は現状維持）。
+    open suspend fun convertWithSizes(reading: String, sizes: List<Int>): BunsetsuResult? {
+        if (!ready || reading.isEmpty() || sizes.isEmpty()) return null
+        val segs = HechimaNative.convertConstrained(reading, sizes.joinToString(","), MAX_CANDIDATES)
+        if (segs.isEmpty()) return null
+        return BunsetsuResult(
+            readings = segs.map { it.key },
+            candidates = segs.map { withKanaFallback(it, MAX_CANDIDATES) },
         )
     }
 
@@ -189,7 +202,7 @@ class JapaneseConverter {
     /// ★**文全体を 1 回で渡すのが正しい**。Mozc は変換を再現して各文節を表示値の一致で
     /// 確定する（= Mozc 自身の候補選択学習 + 文節境界学習）ので、1 ペアずつ渡すと
     /// 文節境界が学習されない。all-or-nothing なので誤学習もしない。
-    suspend fun recordLearning(readings: List<String>, surfaces: List<String>) {
+    open suspend fun recordLearning(readings: List<String>, surfaces: List<String>) {
         if (!ready || readings.isEmpty() || readings.size != surfaces.size) return
         val kana = readings.joinToString("")
         val sizes = readings.joinToString(",") { it.codePointCount(0, it.length).toString() }

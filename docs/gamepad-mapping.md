@@ -59,19 +59,23 @@ Start ボタンでモードを切り替える。
 
 英語・韓国語モードでは常にカーソル移動。
 
-**★合成中の LS ←→ は GIME とへちま系で流儀が違う。** 上の表は **GIME（iOS / Android）** のもので
+**Android は違う**（変換が Mozc なので、へちま系と同じ）: 変換中は **LS ←→ = 文節の移動 / RT+LS ←→ = 文節を縮める・伸ばす**
+（2027-01〜）。手前の文節で選んだ候補は残り、選んでいる文節から後ろを変換し直す。RT を離しても「ん」は出ない。
+変換していないときの RT+LS は範囲選択（下の「範囲選択と再変換」）。
+
+**★合成中の LS ←→ は GIME（iOS）とへちま系で流儀が違う。** 上の表は **GIME の iOS 版** のもので
 **←→ = 文節伸縮**、注目文節を行き来する操作は無い。一方 **へちま系**（web の `GamepadEngine` と、
 その移植である Higgins）は **←→ = 文節移動 / RT+←→ = 文節伸縮**（下の「GamepadEngine 単体バンドル」節）。
 
 ★**割り当ての好みではなく変換エンジンの差**である:
 
-| | GIME | へちま系（GamepadEngine / Higgins） |
+| | GIME（iOS） | へちま系（GamepadEngine / Higgins / GIME Android） |
 |---|---|---|
 | 変換エンジン | AzooKey（KeyLogicKit） | Mozc（hechima） |
 | 注目文節 | **無い**。先頭が常に注目で、部分確定して次へ進む（`InputManager.prepareNextSegment`） | **有る**。`focus` index と文節配列を持つ（`web/src/hechima/session.ts`） |
 | 文節の API | `editSegment(count:)` だけ ―― 境界カーソルを動かす（azooKey-Desktop の `SegmentsManager.editSegment` と同等） | `resize(segmentIndex, offset)` + focus 移動 |
 
-つまり GIME に「文節移動」を足すには、**KeyLogicKit に注目文節の概念を新設するところから要る**
+つまり iOS の GIME に「文節移動」を足すには、**KeyLogicKit に注目文節の概念を新設するところから要る**
 （AzooKey の `ComposingText` は「カーソル位置までを変換対象にする」モデルで、複数文節を保持して
 行き来する構造をその上に載せることになる）。**揃えるとしたら iOS の変換を Mozc に載せ替えるときで、
 それまでは違うままにしておく**（2026-09-05 の判断）。
