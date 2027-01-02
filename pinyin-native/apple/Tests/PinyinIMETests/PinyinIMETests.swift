@@ -51,6 +51,21 @@ final class PinyinIMETests: XCTestCase {
         XCTAssertEqual(first("ruan'ti"), "軟體")
     }
 
+    /// 件数より先の番号は「無い」が返る（★上流は範囲を見ず、前の探索の残骸を字として返していた。
+    /// GIME は件数を見ずに 40 件まで引くので、空白やハングルが候補に出る。patches/0002）
+    func test件数より先の候補は返らない() throws {
+        try open("dict_zhuyin")
+        XCTAssertNotNil(first("zhong'guo"))  // 先に候補の多い探索をして残骸を作る
+        gime_pinyin_reset_search()
+        let count = Int(gime_pinyin_search("ca"))  // 擦・嚓… 数えるほどしかない音節
+        XCTAssertGreaterThan(count, 1)
+        XCTAssertLessThan(count, 40)
+        XCTAssertNotNil(candidate(count - 1))
+        for index in count..<(count + 64) {
+            XCTAssertNil(candidate(index), "候補 \(index)（件数 \(count)）")
+        }
+    }
+
     /// 部分確定と音節の位置（GIME の打ちかけが頼る 2 つ）が iOS でも同じに返る
     func test部分確定() throws {
         try open("dict_pinyin")

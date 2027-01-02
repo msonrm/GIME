@@ -1,0 +1,13 @@
+--- a/jni/share/matrixsearch.cpp
++++ b/jni/share/matrixsearch.cpp
+@@ -609,6 +609,10 @@
+   if (0 == cand_id) {
+     return get_candidate0(cand_str, max_len, NULL, false);
+   } else {
++    // GIME: lpi_items_ past lpi_total_ holds leftovers of earlier searches and
++    // of the sort buffer in get_lpis(). Never hand them out.
++    if (cand_id > lpi_total_)
++      return NULL;
+     cand_id--;
+   }
+ 

@@ -49,6 +49,7 @@ mozc で同じことができないのは、abseil / protobuf の大きなビル
 |---|---|
 | `fetch-src.sh` | 上流 `platform/packages/inputmethods/PinyinIME` を `49aebad1c1cf`（2014-05-14・上流の最終）で取る |
 | `patches/0001-dictlist-save-uint32.patch` | ★**上流の辞書ビルダは 64 ビット環境で読めない辞書を書く**のを直す（保存は `sizeof(size_t)`、読み込みは `uint32`。差がちょうど 76 バイト = 19 個 × 4） |
+| `patches/0002-matrixsearch-candidate-range.patch` | ★**上流の `im_get_candidate` は番号の範囲を見ない**のを直す（下の「エンジンの振る舞い」） |
 | `stub/cutils/log.h` | 上流が唯一外に依存する `<cutils/log.h>` を空のマクロで塞ぐ |
 | `jni/gime_pinyin_jni.cc` | 自前の JNI（Kotlin = `com.gime.android.engine.PinyinNative`）。上流の JNI は Java のクラス名が AOSP 固定なので使わない |
 | `tools/merge_dict.py` | 原文辞書の組み立て（下の「辞書」） |
@@ -115,6 +116,10 @@ libchewing〈LGPL〉が配布物から消えたのが実体だった。その状
 - 入力は ASCII の綴りで、**音節を `'` で区切ると結果が変わる**（`xian` 先 / `xi'an` 西安）。
   GIME の 2 打式は音節の境目を必ず知っているので、常に区切って渡す
 - 候補 0 は**常に文全体**（部分確定した字も含む）。候補 1 以降は、確定済みの位置から先の語
+- ★**件数（`im_search` の戻り値）より先の番号を引くと NULL**（patches/0002）。上流は範囲を見ず、前の探索の
+  残骸や並べ替えの作業領域を字として返していた。GIME は件数を見ずに 40 件まで引くので、候補の少ない音節
+  （ㄘㄚ = 8 件など）で**空白・ハングル・関係ない字**が候補に出た（2027-01）。1 位だけのゴールデンでは見えない
+  → `pinyin_cli --golden` が綴りごとに「件数より先は返らない」も確かめる
 - `im_choose` で先頭から部分確定していく。`fixed_len` = 確定した字数（＝音節数）
 - 学習は**文全体を確定し終えたとき**に入り、`im_flush_cache` でユーザー辞書のファイルに書かれる
   （確定 → 開き直すと 1 位が入れ替わるのを確認）

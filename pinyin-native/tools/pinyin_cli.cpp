@@ -43,6 +43,17 @@ std::string candidate(size_t i) {
     return to_utf8(buf);
 }
 
+// 件数より先の番号を引いて何か返ったら、その数（0 が正しい）。
+// ★GIME は件数を見ずに 40 件まで引くので、ここが漏れると前の探索の残骸が候補に出る（patches/0002）
+int leaked(size_t n) {
+    int count = 0;
+    char16 buf[64];
+    for (size_t i = n > 0 ? n : 1; i < n + 64; ++i) {
+        if (im_get_candidate(i, buf, 63) != nullptr) ++count;
+    }
+    return count;
+}
+
 size_t search(const char *sps) {
     im_reset_search();
     return im_search(sps, strlen(sps));
@@ -74,6 +85,7 @@ int run_golden(const char *path) {
     char line[512];
     int total = 0;
     int failed = 0;
+    int leaks = 0;
     while (fgets(line, sizeof line, fp)) {
         chomp(line);
         if (!*line || line[0] == '#') continue;
@@ -89,10 +101,18 @@ int run_golden(const char *path) {
             ++failed;
             printf("NG  %-28s want=%s got=%s\n", sps, want, got.c_str());
         }
+        // 探索の直後と、文全体を確定した後（候補の配列が空になる）の両方で確かめる
+        int leak = leaked(n);
+        if (n > 0) leak += leaked(im_choose(0));
+        if (leak > 0) {
+            ++leaks;
+            printf("NG  %-28s 候補は %zu 件なのに、その先を引くと %d 件返った\n", sps, n, leak);
+        }
     }
     fclose(fp);
     printf("[pinyin_cli] golden: %d/%d 一致\n", total - failed, total);
-    return failed == 0 && total > 0 ? 0 : 1;
+    printf("[pinyin_cli] 件数より先を返した綴り: %d/%d\n", leaks, total);
+    return failed == 0 && leaks == 0 && total > 0 ? 0 : 1;
 }
 
 }  // namespace
