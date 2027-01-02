@@ -23,7 +23,7 @@
 #   HECHIMA_NATIVE_ABIS  … 空白区切りの ABI（既定 = "arm64-v8a x86_64"）
 set -e
 
-DEFAULT_TAG="hechima-native-v0.1.0"
+DEFAULT_TAG="hechima-native-v0.2.1"
 TAG=${HECHIMA_NATIVE_TAG:-$DEFAULT_TAG}
 REPO=${HECHIMA_NATIVE_REPO:-msonrm/logical-layout-labo}
 ABIS=${HECHIMA_NATIVE_ABIS:-"arm64-v8a x86_64"}

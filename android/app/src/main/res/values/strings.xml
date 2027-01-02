@@ -41,9 +41,11 @@
     <string name="swap_dpad_note">Choose the consonant row with the left stick. On controllers with the D-pad below the stick, such as Joy-Con, Xbox and Pro Controller, both thumbs can then work at the same height.</string>
 
     <!-- 辞書 -->
-    <string name="dictionary_title">Dictionary</string>
-    <string name="dictionary_open">User dictionary and learning</string>
+    <string name="dictionary_title">Japanese dictionary</string>
+    <string name="dictionary_open">Japanese dictionary and learning</string>
     <string name="close">Close</string>
+    <string name="dictionary_add_open">Add a word</string>
+    <string name="dictionary_add_close">Close</string>
     <string name="dictionary_add_header">Add a word</string>
     <string name="dictionary_reading_label">Reading (hiragana)</string>
     <string name="dictionary_word_label">Word (as it should appear)</string>
@@ -55,7 +57,19 @@
     <string name="dictionary_delete">Delete</string>
     <string name="dictionary_deleted">Deleted: %1$s</string>
     <string name="dictionary_delete_all">Delete all</string>
+    <string name="dictionary_delete_all_title">Delete your words? (%1$d)</string>
+    <string name="dictionary_delete_all_note">This cannot be undone. Learning history is kept.</string>
+    <string name="cancel">Cancel</string>
     <string name="dictionary_all_deleted">Deleted all words in the user dictionary</string>
+    <string name="dictionary_delete_failed">Could not delete the words</string>
+    <string name="dictionary_import">Import from a file</string>
+    <string name="dictionary_importing">Importing…</string>
+    <string name="dictionary_import_note">Tab-separated text: reading, word, part of speech. Files exported from Google Japanese Input work as they are.</string>
+    <string name="dictionary_imported">Imported: %1$d added, %2$d already in the dictionary</string>
+    <string name="dictionary_import_skipped">Skipped: %1$d (line %2$s)</string>
+    <string name="dictionary_import_empty">No words found in this file. Each line needs a reading, a tab and a word.</string>
+    <string name="dictionary_import_unreadable">Could not read this file</string>
+    <string name="dictionary_import_failed">Could not save to the dictionary. Nothing was added.</string>
     <string name="leftover_header">Words that could not be moved from the previous version (%1$d)</string>
     <string name="leftover_note">Their readings contain characters that cannot be used. Use kana, letters or numbers.</string>
     <string name="leftover_fix">Fix</string>

@@ -90,6 +90,8 @@ object HechimaNative {
     private external fun nativeDictList(): String
     private external fun nativeDictAdd(reading: String, word: String, pos: Int): Int
     private external fun nativeDictRemove(index: Int): Int
+    private external fun nativeDictImport(tsv: String): String
+    private external fun nativeDictClear(): Int
 
     // MARK: - 公開 API（全部 suspend + 直列化）
 
@@ -189,6 +191,22 @@ object HechimaNative {
 
     suspend fun dictRemove(index: Int): Boolean =
         lock.withLock { nativeDictRemove(index) == 0 }
+
+    /// 一括登録の結果。[invalid] = よみに使えない文字があるなど、受け付けなかった語の位置（0 始まり）
+    data class DictImportResult(val added: Int, val duplicates: Int, val invalid: List<Int>)
+
+    /// まとめて登録する（`よみ<TAB>語<TAB>品詞の値` の行）。保存と読み直しは全体で 1 回だけ。
+    /// もうある語は飛ばす。null = 保存できなかった（1 語も入っていない）
+    suspend fun dictImport(tsv: String): DictImportResult? = lock.withLock {
+        val json = nativeDictImport(tsv)
+        if (json.isEmpty()) return@withLock null
+        val o = JSONObject(json)
+        val rows = o.getJSONArray("invalid")
+        DictImportResult(o.getInt("added"), o.getInt("duplicates"), List(rows.length()) { rows.getInt(it) })
+    }
+
+    /// ユーザー辞書を空にする
+    suspend fun dictClear(): Boolean = lock.withLock { nativeDictClear().let { it == 0 || it == -4 } }
 
     // MARK: - JSON の読み解き
 

@@ -38,9 +38,11 @@
     <string name="swap_dpad_note">左スティックで子音の行を選びます。Joy-Con・Xbox・Pro コントローラーのように、左の十字が下にある機種で、行と母音を同じ高さで押せます。</string>
 
     <!-- 辞書 -->
-    <string name="dictionary_title">辞書</string>
-    <string name="dictionary_open">ユーザー辞書と学習</string>
+    <string name="dictionary_title">日本語の辞書</string>
+    <string name="dictionary_open">日本語のユーザー辞書と学習</string>
     <string name="close">閉じる</string>
+    <string name="dictionary_add_open">1 語ずつ追加</string>
+    <string name="dictionary_add_close">追加欄を閉じる</string>
     <string name="dictionary_add_header">ユーザー単語を追加</string>
     <string name="dictionary_reading_label">読み（ひらがな）</string>
     <string name="dictionary_word_label">単語（surface）</string>
@@ -52,7 +54,19 @@
     <string name="dictionary_delete">削除</string>
     <string name="dictionary_deleted">削除: %1$s</string>
     <string name="dictionary_delete_all">すべて削除</string>
+    <string name="dictionary_delete_all_title">登録した %1$d 語を削除しますか？</string>
+    <string name="dictionary_delete_all_note">元に戻せません。学習履歴は残ります。</string>
+    <string name="cancel">キャンセル</string>
     <string name="dictionary_all_deleted">ユーザー辞書を全削除しました</string>
+    <string name="dictionary_delete_failed">削除できませんでした</string>
+    <string name="dictionary_import">ファイルから一括登録</string>
+    <string name="dictionary_importing">登録しています…</string>
+    <string name="dictionary_import_note">よみ・単語・品詞をタブで区切ったテキスト。Google 日本語入力の書き出しもそのまま読めます</string>
+    <string name="dictionary_imported">登録しました: 追加 %1$d 語・登録済み %2$d 語</string>
+    <string name="dictionary_import_skipped">飛ばした行: %1$d（%2$s 行目）</string>
+    <string name="dictionary_import_empty">このファイルに単語が見つかりません（1 行に、よみ・タブ・単語が要ります）</string>
+    <string name="dictionary_import_unreadable">ファイルを読めませんでした</string>
+    <string name="dictionary_import_failed">辞書に保存できませんでした（1 語も入っていません）</string>
     <string name="leftover_header">前の版から移せなかった語 (%1$d)</string>
     <string name="leftover_note">よみに使えない文字があります。よみは、かなと英数字で書いてください。</string>
     <string name="leftover_fix">直す</string>
