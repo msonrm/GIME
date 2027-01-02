@@ -1,5 +1,6 @@
 package com.gime.android.ui
 
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
@@ -9,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -76,12 +79,17 @@ fun MainScreen(
     }
 
     Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text("GIME") }) },
+        topBar = { CenterAlignedTopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
+        // 横向きのカメラ穴の下に中身を潜らせない（既定は上下のバーしか見ない）
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.union(WindowInsets.displayCutout),
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                // ★Android 15 以降は adjustResize でも窓が縮まないので、IME の分は自分で空ける
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -184,6 +192,7 @@ private fun SetupRow(
 ///   IME が変換中の文節に付ける装飾（選んでいる文節の背景色）を、Compose の入力欄は描かない
 ///   （span を落とす）。Chrome・Google アプリ・Keep では描かれるのに、ここだけ見えなかった
 ///   （Pixel 10 で実測）。ほかのアプリで打つのと同じ見え方にするため、相手として一番多い形に揃える。
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TrialSection(setup: SetupState) {
     SectionHeader(stringResource(R.string.trial_header))
@@ -192,9 +201,19 @@ private fun TrialSection(setup: SetupState) {
     val hintColor = colors.onSurfaceVariant.toArgb()
     val density = LocalDensity.current
     val pad = with(density) { 16.dp.roundToPx() }
+    // IME が出たら（高さが変わっても）打つ欄を見える所へ送る。横向きは縦が短く、隠れやすい
+    val requester = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    LaunchedEffect(focused, imeBottom) {
+        if (focused && imeBottom > 0) requester.bringIntoView()
+    }
     AndroidView(
         factory = { context ->
             EditText(context).apply {
+                // 横向きの全画面の編集欄を、ほかのキーボードでも出させない（試し打ちの欄そのものを見せる）
+                imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+                setOnFocusChangeListener { _, has -> focused = has }
                 id = android.view.View.generateViewId()  // 回転などで中身を保持する
                 hint = context.getString(R.string.trial_hint)
                 textSize = 18f
@@ -210,6 +229,7 @@ private fun TrialSection(setup: SetupState) {
         },
         modifier = Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(requester)
             .border(1.dp, colors.outline, RoundedCornerShape(4.dp)),
     )
     if (!setup.imeSelected) {

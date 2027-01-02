@@ -1,10 +1,10 @@
-# Privacy Policy — GIME for Android
+# Privacy Policy — GiME for Android
 
 *Last updated: December 31, 2026*
 
 ## Overview
 
-GIME for Android ("the App") is a multilingual text input tool for Android
+GiME for Android ("the App") is a multilingual text input tool for Android
 that uses a game controller. The App functions as a system Input Method
 (IME). This privacy policy explains how the App handles user data.
 
@@ -64,7 +64,7 @@ Chinese learning history is not included in them.
 The App declares **no Android runtime permissions**. It makes no network
 communication and requires no storage, camera, microphone, or overlay access.
 (IME binding is granted by the system via `BIND_INPUT_METHOD` when the user
-enables GIME as a keyboard.)
+enables GiME as a keyboard.)
 
 ## Third-Party Services
 

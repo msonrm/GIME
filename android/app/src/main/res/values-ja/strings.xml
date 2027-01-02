@@ -4,19 +4,19 @@
 -->
 <resources>
     <!-- アプリと IME の名前 -->
-    <string name="ime_label">GIME（ゲームパッド入力）</string>
+    <string name="ime_label">GiME（ゲームパッド入力）</string>
     <string name="ime_subtype_japanese">日本語</string>
 
     <!-- IME の帯 -->
-    <string name="ime_open_settings">GIME の設定を開く</string>
+    <string name="ime_open_settings">GiME の設定を開く</string>
     <string name="controller_not_connected">未接続</string>
-    <string name="ime_compose_failed">GIME IME (fallback)\nCompose 初期化に失敗</string>
+    <string name="ime_compose_failed">GiME IME (fallback)\nCompose 初期化に失敗</string>
 
     <!-- 準備 -->
     <string name="setup_header">準備</string>
-    <string name="setup_enable_title">1. GIME を有効にする</string>
+    <string name="setup_enable_title">1. GiME を有効にする</string>
     <string name="setup_enable_action">IME 設定を開く</string>
-    <string name="setup_select_title">2. GIME に切り替える</string>
+    <string name="setup_select_title">2. GiME に切り替える</string>
     <string name="setup_select_action">切り替える</string>
     <string name="setup_done">✓ 済み</string>
     <string name="controller_header">コントローラー</string>
@@ -24,7 +24,7 @@
     <!-- 試し打ち -->
     <string name="trial_header">試し打ち</string>
     <string name="trial_hint">ここをタップして、ゲームパッドで打つ</string>
-    <string name="trial_switch_note">GIME に切り替えると、ここでゲームパッドで打てます（上の「準備」）。</string>
+    <string name="trial_switch_note">GiME に切り替えると、ここでゲームパッドで打てます（上の「準備」）。</string>
 
     <!-- 言語の切替 -->
     <string name="modes_header">Start ボタンの言語切替</string>

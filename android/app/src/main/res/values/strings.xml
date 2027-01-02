@@ -6,20 +6,20 @@
 -->
 <resources>
     <!-- アプリと IME の名前 -->
-    <string name="app_name" translatable="false">GIME</string>
-    <string name="ime_label">GIME (gamepad input)</string>
+    <string name="app_name" translatable="false">GiME</string>
+    <string name="ime_label">GiME (gamepad input)</string>
     <string name="ime_subtype_japanese">Japanese</string>
 
     <!-- IME の帯 -->
-    <string name="ime_open_settings">Open GIME settings</string>
+    <string name="ime_open_settings">Open GiME settings</string>
     <string name="controller_not_connected">Not connected</string>
-    <string name="ime_compose_failed">GIME IME (fallback)\nCould not start Compose</string>
+    <string name="ime_compose_failed">GiME IME (fallback)\nCould not start Compose</string>
 
     <!-- 準備 -->
     <string name="setup_header">Setup</string>
-    <string name="setup_enable_title">1. Turn on GIME</string>
+    <string name="setup_enable_title">1. Turn on GiME</string>
     <string name="setup_enable_action">Open keyboard settings</string>
-    <string name="setup_select_title">2. Switch to GIME</string>
+    <string name="setup_select_title">2. Switch to GiME</string>
     <string name="setup_select_action">Switch</string>
     <string name="setup_done">✓ Done</string>
     <string name="controller_header">Controller</string>
@@ -27,7 +27,7 @@
     <!-- 試し打ち -->
     <string name="trial_header">Try it out</string>
     <string name="trial_hint">Tap here, then type with your gamepad</string>
-    <string name="trial_switch_note">Switch to GIME to type here with your gamepad (see Setup above).</string>
+    <string name="trial_switch_note">Switch to GiME to type here with your gamepad (see Setup above).</string>
 
     <!-- 言語の切替 -->
     <string name="modes_header">Languages on the Start button</string>

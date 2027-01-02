@@ -171,7 +171,7 @@ internal fun AboutSections() {
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text("GIME", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold)
             Text(
                 versionLabel,
                 fontSize = 12.sp,

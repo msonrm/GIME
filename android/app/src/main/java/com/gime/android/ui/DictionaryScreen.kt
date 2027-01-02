@@ -112,6 +112,8 @@ fun DictionaryScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding()
             .padding(16.dp),
     ) {
         // ヘッダー

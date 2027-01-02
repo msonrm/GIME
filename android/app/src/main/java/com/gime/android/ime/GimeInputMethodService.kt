@@ -451,7 +451,21 @@ class GimeInputMethodService :
             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
         )
+        // ★横向きでは、既定のままだと窓がカメラ穴の横から始まり、左に相手のアプリが見える隙間が
+        //   できる（2027-01-02 の指摘。Gboard も同じ指定で端まで広げている）。中身は
+        //   GimeInputView の sideInset で穴を避ける
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            win.attributes = win.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
     }
+
+    /// 横向きでも全画面の編集欄（入力欄の写し + 「完了」）を出さない。既定は横向きで必ず出る。
+    /// ★あれは画面の半分を占めるキーボードのためのもの。GiME の帯は薄く入力欄は隠れない上に、
+    ///   写しが相手のアプリを覆い、候補を文節の真下に出す位置もずれる
+    override fun onEvaluateFullscreenMode(): Boolean = false
 
     /// ナビゲーションバー（IME の下の帯）のアイコンの色を、今のテーマに合わせる。
     ///

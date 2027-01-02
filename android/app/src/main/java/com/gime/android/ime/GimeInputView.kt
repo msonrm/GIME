@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -112,6 +114,7 @@ class GimeInputView(
             GimeTheme {
                 val imeSettings = remember { ImeUiSettings(context) }
                 var compact by remember { mutableStateOf(imeSettings.compactMode) }
+                val sidePadding = sideInset()
 
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -121,7 +124,7 @@ class GimeInputView(
                     //    文節の上へ反転し、右端で止める（へちまと同じ）。相手のアプリが文字の
                     //    位置を返さないときはバーの真上・左寄せ。
                     val anchor = service.focusedSegmentRect
-                    val marginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+                    val marginPx = with(androidx.compose.ui.platform.LocalDensity.current) { (12.dp + sidePadding).roundToPx() }
                     val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() }
                     androidx.compose.ui.layout.Layout(
                         content = {
@@ -167,7 +170,8 @@ class GimeInputView(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                             .background(com.gime.android.ui.panelColor())
-                            .navigationBarsPadding(),
+                            .navigationBarsPadding()
+                            .padding(horizontal = sidePadding),
                     ) {
                     // 2. Compact バー（常時表示）
                     //    ここが IME の「見かけの上端」。ここより下は contentTopInsets で
@@ -258,6 +262,16 @@ class GimeInputView(
     }
 }
 
+/// 横向きのカメラ穴を避ける左右の余白。★穴は片側にしか無いが、左右とも同じだけ空ける
+/// （片側だけだと絵の中心がずれる。Gboard も両側を空けている）。縦向きでは 0
+@androidx.compose.runtime.Composable
+private fun sideInset(): androidx.compose.ui.unit.Dp {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val cutout = WindowInsets.displayCutout
+    return with(density) { maxOf(cutout.getLeft(this, direction), cutout.getRight(this, direction)).toDp() }
+}
+
 /// IME 内 compact タイトルバー。
 /// ▾/▸ で compact 切替、× は出さない（IME はキーボードスイッチャで切替えるのが筋）。
 @androidx.compose.runtime.Composable
@@ -296,11 +310,6 @@ private fun CompactTitleBar(
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Text(
-                text = "GIME",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             com.gime.android.ui.HeaderChip(modeLabel)
             if (!isConnected) {
                 Text(
